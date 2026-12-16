@@ -2,7 +2,7 @@
 
 ## 数据交付
 
-- 业务数据只在私有工作区生成完整 UTF-8 JSON 截面，通过 [HTTPS REST API](https://198.84.104.201/restock/restock/api/v1) 提交；禁止写入脚本、静态资源、Git 仓库、服务器目录或以聊天附件外传。
+- 业务数据只在私有工作区生成完整 UTF-8 JSON 截面，通过 [HTTPS REST API](https://198.84.104.201/restock/api/v1) 提交；禁止写入脚本、静态资源、Git 仓库、服务器目录或以聊天附件外传。
 - 客户端使用本机已登记的 Ed25519 私钥签发短时 JWT（iss=workbuddy，aud=pangu-restock:snapshots，有效期不超过 120 秒）。私钥、令牌、生产数据不得出现在仓库、日志、提交历史。
 - 提交顺序：`GET /snapshots/current` → `POST /snapshots/validate` → `PUT /snapshots/{date}`（同日修订带 `If-Match`，缺失先查当前 id，冲突不自动覆盖）→ 核对回执的 date、skuCount、outboundDailyRows 等计数。
 - 截面是完整快照，不接受增量、脚本、注释、BOM。上限 50 MiB。未知字段原样保留，金额与数量不改写单位。
