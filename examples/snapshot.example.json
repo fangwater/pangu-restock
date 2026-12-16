@@ -1,0 +1,3209 @@
+{
+ "date": "2026-12-16",
+ "meta": {
+  "generatedAt": "2026-12-16T09:30:00+08:00",
+  "cutoffDate": "2026-12-12",
+  "generator": "workbuddy-restock 1.0",
+  "ruleVersion": "2026.12",
+  "sources": [
+   {
+    "code": "oms.inventory",
+    "name": "OMS 库存",
+    "api": "integratedInventory/pageOpen",
+    "scope": "2 主体 4 仓",
+    "status": "ok",
+    "fetchedAt": "2026-12-16T08:05:00+08:00"
+   },
+   {
+    "code": "oms.inbound",
+    "name": "OMS 入库单",
+    "api": "inboundOrder/pageList+detail",
+    "scope": "5 单",
+    "status": "ok",
+    "fetchedAt": "2026-12-16T08:06:00+08:00"
+   },
+   {
+    "code": "oms.outbound",
+    "name": "OMS 出库单",
+    "api": "outboundOrder/pageList+detail",
+    "scope": "2026-11-13 ~ 2026-12-12",
+    "status": "ok",
+    "fetchedAt": "2026-12-16T08:20:00+08:00"
+   },
+   {
+    "code": "ds.vessels",
+    "name": "海运模块 DS",
+    "api": "柜期数据集",
+    "scope": "4 柜",
+    "status": "ok",
+    "fetchedAt": "2026-12-16T08:21:00+08:00"
+   },
+   {
+    "code": "purchase.shipments",
+    "name": "采购模块",
+    "api": "发运证据",
+    "scope": "5 条",
+    "status": "ok",
+    "fetchedAt": "2026-12-16T08:22:00+08:00"
+   },
+   {
+    "code": "purchase.boxspec",
+    "name": "采购箱规",
+    "api": "规格尺寸表",
+    "scope": "3 规格",
+    "status": "ok",
+    "fetchedAt": "2026-12-16T08:22:00+08:00"
+   }
+  ],
+  "unconnectedSubjects": [
+   {
+    "name": "DEMO 未接入系列",
+    "note": "独立账号未接入，该系列库存与出库不可见"
+   }
+  ]
+ },
+ "config": {
+  "categories": [
+   {
+    "id": "cat-a",
+    "name": "衣架甲",
+    "order": 1
+   },
+   {
+    "id": "cat-b",
+    "name": "衣架乙",
+    "order": 2
+   }
+  ],
+  "warehouses": [
+   {
+    "code": "WH-EAST-A",
+    "name": "美东仓",
+    "group": "美东",
+    "timezone": "America/New_York"
+   },
+   {
+    "code": "WH-WEST-A",
+    "name": "美西仓",
+    "group": "美西",
+    "timezone": "America/Los_Angeles"
+   },
+   {
+    "code": "WH-HOU-A",
+    "name": "休斯顿仓",
+    "group": "休斯顿",
+    "timezone": "America/Chicago"
+   },
+   {
+    "code": "WH-ATL-A",
+    "name": "亚特兰大仓",
+    "group": "亚特兰大",
+    "timezone": "America/New_York"
+   }
+  ],
+  "groups": [
+   {
+    "key": "美东",
+    "order": 1,
+    "timezone": "America/New_York",
+    "leadTime": {
+     "prep": 10,
+     "sea": 25,
+     "port2pick": 4,
+     "pick2shelf": 6
+    },
+    "stopShip": false,
+    "ports": [
+     "纽约"
+    ]
+   },
+   {
+    "key": "美西",
+    "order": 2,
+    "timezone": "America/Los_Angeles",
+    "leadTime": {
+     "prep": 10,
+     "sea": 14,
+     "port2pick": 4,
+     "pick2shelf": 6
+    },
+    "stopShip": false,
+    "ports": [
+     "洛杉矶",
+     "长滩"
+    ]
+   },
+   {
+    "key": "休斯顿",
+    "order": 3,
+    "timezone": "America/Chicago",
+    "leadTime": {
+     "prep": 10,
+     "sea": 22,
+     "port2pick": 4,
+     "pick2shelf": 6
+    },
+    "stopShip": false,
+    "ports": [
+     "休斯顿"
+    ]
+   },
+   {
+    "key": "亚特兰大",
+    "order": 4,
+    "timezone": "America/New_York",
+    "leadTime": {
+     "prep": 10,
+     "sea": 24,
+     "port2pick": 4,
+     "pick2shelf": 8
+    },
+    "stopShip": true,
+    "ports": [
+     "萨凡纳"
+    ]
+   }
+  ],
+  "transferPolicy": {
+   "stoppedGroups": [
+    "亚特兰大"
+   ],
+   "targets": [
+    {
+     "group": "美东",
+     "ratio": 0.6
+    },
+    {
+     "group": "休斯顿",
+     "ratio": 0.4
+    }
+   ]
+  },
+  "params": {
+   "demandWindow": 30,
+   "trendWindow": 7,
+   "trendCapPct": 30,
+   "minDailyForTrend": 1,
+   "anchorWindow": 7,
+   "soldOutValidDays": 3,
+   "coverage": 30,
+   "pad": 15,
+   "shipBuffer": 3,
+   "containerVolume": 70,
+   "tolerancePct": 5,
+   "projectionDays": 120,
+   "freeRent": 60,
+   "newProductDays": 60
+  },
+  "seasonFactors": [],
+  "attributes": {
+   "packPattern": "(\\d+)\\s*个装",
+   "hookPattern": "带(\\d+)\\s*个.{0,2}挂钩",
+   "sizePattern": "(\\d+\\s*cm)",
+   "colorDict": [
+    {
+     "code": "BLK",
+     "name": "黑色",
+     "patterns": [
+      "黑色",
+      "Black"
+     ]
+    },
+    {
+     "code": "BEI",
+     "name": "米色",
+     "patterns": [
+      "米色",
+      "Beige"
+     ]
+    },
+    {
+     "code": "PNK",
+     "name": "粉色",
+     "patterns": [
+      "粉色",
+      "Pink"
+     ]
+    }
+   ],
+   "categoryRules": [
+    {
+     "categoryId": "cat-a",
+     "match": {
+      "field": "name",
+      "pattern": "衣架甲"
+     }
+    },
+    {
+     "categoryId": "cat-b",
+     "match": {
+      "field": "name",
+      "pattern": "衣架乙"
+     }
+    }
+   ],
+   "substituteRule": {
+    "enabled": true,
+    "sameAttrs": [
+     "categoryId",
+     "pack",
+     "color"
+    ],
+    "rankBy": "hookCountDesc"
+   }
+  },
+  "platforms": [
+   {
+    "code": "31",
+    "name": "平台31"
+   },
+   {
+    "code": "34",
+    "name": "平台34"
+   }
+  ],
+  "shopEnabled": false
+ },
+ "skus": [
+  {
+   "sku": "DEMO-001",
+   "name": "衣架甲 50个装 黑色 带10个挂钩",
+   "categoryId": "cat-a",
+   "pack": 50,
+   "color": "黑色",
+   "hookCount": 10,
+   "hookText": "带10个挂钩",
+   "size": "45cm",
+   "capacityL": null,
+   "lifecycle": "active",
+   "boxSpecId": "box-a-50",
+   "substituteMain": null,
+   "manualDaily": null
+  },
+  {
+   "sku": "DEMO-002",
+   "name": "衣架甲 50个装 黑色 带5个挂钩",
+   "categoryId": "cat-a",
+   "pack": 50,
+   "color": "黑色",
+   "hookCount": 5,
+   "hookText": "带5个挂钩",
+   "size": "45cm",
+   "capacityL": null,
+   "lifecycle": "active",
+   "boxSpecId": "box-a-50",
+   "substituteMain": "DEMO-001",
+   "manualDaily": null
+  },
+  {
+   "sku": "DEMO-003",
+   "name": "衣架甲 20个装 米色 带10个挂钩",
+   "categoryId": "cat-a",
+   "pack": 20,
+   "color": "米色",
+   "hookCount": 10,
+   "hookText": "带10个挂钩",
+   "size": "45cm",
+   "capacityL": null,
+   "lifecycle": "active",
+   "boxSpecId": "box-a-20",
+   "substituteMain": null,
+   "manualDaily": null
+  },
+  {
+   "sku": "DEMO-004",
+   "name": "衣架乙 10个装 粉色 带2个挂钩",
+   "categoryId": "cat-b",
+   "pack": 10,
+   "color": "粉色",
+   "hookCount": 2,
+   "hookText": "带2个挂钩",
+   "size": "42cm",
+   "capacityL": null,
+   "lifecycle": "active",
+   "boxSpecId": "box-b-10",
+   "substituteMain": null,
+   "manualDaily": null
+  },
+  {
+   "sku": "DEMO-005",
+   "name": "衣架甲 50个装 米色 带10个挂钩",
+   "categoryId": "cat-a",
+   "pack": 50,
+   "color": "米色",
+   "hookCount": 10,
+   "hookText": "带10个挂钩",
+   "size": "45cm",
+   "capacityL": null,
+   "lifecycle": "active",
+   "boxSpecId": "box-a-50",
+   "substituteMain": null,
+   "manualDaily": null
+  }
+ ],
+ "stock": [
+  {
+   "sku": "DEMO-001",
+   "warehouseCode": "WH-EAST-A",
+   "subject": "YL",
+   "available": 400,
+   "locked": 10,
+   "transit": 300,
+   "operateTime": "2026-12-16T08:00:00+08:00"
+  },
+  {
+   "sku": "DEMO-001",
+   "warehouseCode": "WH-WEST-A",
+   "subject": "YL",
+   "available": 100,
+   "locked": 0,
+   "transit": 0,
+   "operateTime": "2026-12-16T08:00:00+08:00"
+  },
+  {
+   "sku": "DEMO-001",
+   "warehouseCode": "WH-HOU-A",
+   "subject": "YL",
+   "available": 50,
+   "locked": 0,
+   "transit": 200,
+   "operateTime": "2026-12-16T08:00:00+08:00"
+  },
+  {
+   "sku": "DEMO-001",
+   "warehouseCode": "WH-ATL-A",
+   "subject": "YL",
+   "available": 30,
+   "locked": 0,
+   "transit": 0,
+   "operateTime": "2026-12-16T08:00:00+08:00"
+  },
+  {
+   "sku": "DEMO-002",
+   "warehouseCode": "WH-EAST-A",
+   "subject": "YL",
+   "available": 0,
+   "locked": 0,
+   "transit": 0,
+   "operateTime": "2026-12-16T08:00:00+08:00"
+  },
+  {
+   "sku": "DEMO-002",
+   "warehouseCode": "WH-HOU-A",
+   "subject": "YL",
+   "available": 1,
+   "locked": 0,
+   "transit": 0,
+   "operateTime": "2026-12-16T08:00:00+08:00"
+  },
+  {
+   "sku": "DEMO-003",
+   "warehouseCode": "WH-EAST-A",
+   "subject": "YL",
+   "available": 200,
+   "locked": 5,
+   "transit": 0,
+   "operateTime": "2026-12-16T08:00:00+08:00"
+  },
+  {
+   "sku": "DEMO-003",
+   "warehouseCode": "WH-WEST-A",
+   "subject": "YL",
+   "available": 60,
+   "locked": 0,
+   "transit": 0,
+   "operateTime": "2026-12-16T08:00:00+08:00"
+  },
+  {
+   "sku": "DEMO-003",
+   "warehouseCode": "WH-ATL-A",
+   "subject": "YL",
+   "available": 0,
+   "locked": 0,
+   "transit": 150,
+   "operateTime": "2026-12-16T08:00:00+08:00"
+  },
+  {
+   "sku": "DEMO-004",
+   "warehouseCode": "WH-EAST-A",
+   "subject": "YL",
+   "available": 80,
+   "locked": 0,
+   "transit": 0,
+   "operateTime": "2026-12-16T08:00:00+08:00"
+  },
+  {
+   "sku": "DEMO-004",
+   "warehouseCode": "WH-HOU-A",
+   "subject": "YL",
+   "available": 20,
+   "locked": 0,
+   "transit": 0,
+   "operateTime": "2026-12-16T08:00:00+08:00"
+  },
+  {
+   "sku": "DEMO-005",
+   "warehouseCode": "WH-EAST-A",
+   "subject": "YL",
+   "available": 0,
+   "locked": 0,
+   "transit": 0,
+   "operateTime": "2026-12-16T08:00:00+08:00"
+  },
+  {
+   "sku": "DEMO-005",
+   "warehouseCode": "WH-WEST-A",
+   "subject": "YL",
+   "available": 0,
+   "locked": 0,
+   "transit": 0,
+   "operateTime": "2026-12-16T08:00:00+08:00"
+  }
+ ],
+ "inboundOrders": [
+  {
+   "inboundNo": "IB-DEMO-001",
+   "warehouseCode": "WH-EAST-A",
+   "group": "美东",
+   "status": 1,
+   "transitState": "在途",
+   "expectedDate": "2026-12-20",
+   "portEta": "2026-12-16",
+   "etd": "2026-11-27",
+   "receivedAt": null,
+   "shelvedAt": null,
+   "containerNo": "DEMO-CN-A",
+   "vessel": "DEMO VESSEL / 001E",
+   "pod": "纽约 NY",
+   "qty": 300,
+   "purchaseQty": 300,
+   "confidence": "中",
+   "lines": [
+    {
+     "sku": "DEMO-001",
+     "qty": 300
+    }
+   ]
+  },
+  {
+   "inboundNo": "IB-DEMO-002",
+   "warehouseCode": "WH-HOU-A",
+   "group": "休斯顿",
+   "status": 1,
+   "transitState": "已到港未收货",
+   "expectedDate": "2026-12-28",
+   "portEta": "2026-12-14",
+   "etd": "2026-11-20",
+   "receivedAt": null,
+   "shelvedAt": null,
+   "containerNo": "DEMO-CN-B",
+   "vessel": "DEMO VESSEL / 002E",
+   "pod": "休斯顿 HOU",
+   "qty": 200,
+   "purchaseQty": 200,
+   "confidence": "中",
+   "lines": [
+    {
+     "sku": "DEMO-001",
+     "qty": 200
+    }
+   ]
+  },
+  {
+   "inboundNo": "IB-DEMO-003",
+   "warehouseCode": "WH-ATL-A",
+   "group": "亚特兰大",
+   "status": 1,
+   "transitState": "已定船待装柜",
+   "expectedDate": "2027-01-15",
+   "portEta": "2027-01-10",
+   "etd": "2026-12-18",
+   "receivedAt": null,
+   "shelvedAt": null,
+   "containerNo": "DEMO-CN-C",
+   "vessel": "DEMO VESSEL / 003E",
+   "pod": "萨凡纳 SAV",
+   "qty": 150,
+   "purchaseQty": 150,
+   "confidence": "低",
+   "lines": [
+    {
+     "sku": "DEMO-003",
+     "qty": 150
+    }
+   ]
+  },
+  {
+   "inboundNo": "IB-DEMO-004",
+   "warehouseCode": "WH-EAST-A",
+   "group": "美东",
+   "status": 4,
+   "transitState": "已上架",
+   "expectedDate": "2026-12-05",
+   "portEta": "2026-12-01",
+   "etd": "2026-11-10",
+   "receivedAt": "2026-12-08",
+   "shelvedAt": "2026-12-08",
+   "containerNo": "DEMO-CN-D",
+   "vessel": "DEMO VESSEL / 004E",
+   "pod": "纽约 NY",
+   "qty": 100,
+   "purchaseQty": 100,
+   "confidence": "高",
+   "lines": [
+    {
+     "sku": "DEMO-004",
+     "qty": 100
+    }
+   ]
+  },
+  {
+   "inboundNo": "IB-DEMO-005",
+   "warehouseCode": "WH-HOU-A",
+   "group": "休斯顿",
+   "status": 5,
+   "transitState": "已取消",
+   "expectedDate": null,
+   "portEta": null,
+   "etd": null,
+   "receivedAt": null,
+   "shelvedAt": null,
+   "containerNo": null,
+   "vessel": null,
+   "pod": null,
+   "qty": 40,
+   "purchaseQty": null,
+   "confidence": null,
+   "lines": [
+    {
+     "sku": "DEMO-004",
+     "qty": 40
+    }
+   ]
+  }
+ ],
+ "outboundDaily": [
+  {
+   "date": "2026-11-13",
+   "group": "亚特兰大",
+   "sku": "DEMO-001",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-13",
+   "group": "休斯顿",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-13",
+   "group": "休斯顿",
+   "sku": "DEMO-004",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-13",
+   "group": "美东",
+   "sku": "DEMO-001",
+   "qty": 11
+  },
+  {
+   "date": "2026-11-13",
+   "group": "美东",
+   "sku": "DEMO-002",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-13",
+   "group": "美东",
+   "sku": "DEMO-003",
+   "qty": 4
+  },
+  {
+   "date": "2026-11-13",
+   "group": "美东",
+   "sku": "DEMO-004",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-13",
+   "group": "美东",
+   "sku": "DEMO-005",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-13",
+   "group": "美西",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-13",
+   "group": "美西",
+   "sku": "DEMO-003",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-14",
+   "group": "亚特兰大",
+   "sku": "DEMO-001",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-14",
+   "group": "休斯顿",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-14",
+   "group": "休斯顿",
+   "sku": "DEMO-004",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-14",
+   "group": "美东",
+   "sku": "DEMO-001",
+   "qty": 9
+  },
+  {
+   "date": "2026-11-14",
+   "group": "美东",
+   "sku": "DEMO-002",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-14",
+   "group": "美东",
+   "sku": "DEMO-003",
+   "qty": 4
+  },
+  {
+   "date": "2026-11-14",
+   "group": "美东",
+   "sku": "DEMO-004",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-14",
+   "group": "美东",
+   "sku": "DEMO-005",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-14",
+   "group": "美西",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-14",
+   "group": "美西",
+   "sku": "DEMO-003",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-16",
+   "group": "美东",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-16",
+   "group": "美东",
+   "sku": "DEMO-003",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-16",
+   "group": "美东",
+   "sku": "DEMO-004",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-17",
+   "group": "亚特兰大",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-17",
+   "group": "休斯顿",
+   "sku": "DEMO-001",
+   "qty": 5
+  },
+  {
+   "date": "2026-11-17",
+   "group": "休斯顿",
+   "sku": "DEMO-004",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-17",
+   "group": "美东",
+   "sku": "DEMO-001",
+   "qty": 18
+  },
+  {
+   "date": "2026-11-17",
+   "group": "美东",
+   "sku": "DEMO-002",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-17",
+   "group": "美东",
+   "sku": "DEMO-003",
+   "qty": 8
+  },
+  {
+   "date": "2026-11-17",
+   "group": "美东",
+   "sku": "DEMO-004",
+   "qty": 5
+  },
+  {
+   "date": "2026-11-17",
+   "group": "美东",
+   "sku": "DEMO-005",
+   "qty": 5
+  },
+  {
+   "date": "2026-11-17",
+   "group": "美西",
+   "sku": "DEMO-001",
+   "qty": 5
+  },
+  {
+   "date": "2026-11-17",
+   "group": "美西",
+   "sku": "DEMO-003",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-18",
+   "group": "亚特兰大",
+   "sku": "DEMO-001",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-18",
+   "group": "休斯顿",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-18",
+   "group": "休斯顿",
+   "sku": "DEMO-004",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-18",
+   "group": "美东",
+   "sku": "DEMO-001",
+   "qty": 14
+  },
+  {
+   "date": "2026-11-18",
+   "group": "美东",
+   "sku": "DEMO-002",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-18",
+   "group": "美东",
+   "sku": "DEMO-003",
+   "qty": 5
+  },
+  {
+   "date": "2026-11-18",
+   "group": "美东",
+   "sku": "DEMO-004",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-18",
+   "group": "美东",
+   "sku": "DEMO-005",
+   "qty": 4
+  },
+  {
+   "date": "2026-11-18",
+   "group": "美西",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-18",
+   "group": "美西",
+   "sku": "DEMO-003",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-19",
+   "group": "亚特兰大",
+   "sku": "DEMO-001",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-19",
+   "group": "休斯顿",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-19",
+   "group": "休斯顿",
+   "sku": "DEMO-004",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-19",
+   "group": "美东",
+   "sku": "DEMO-001",
+   "qty": 11
+  },
+  {
+   "date": "2026-11-19",
+   "group": "美东",
+   "sku": "DEMO-002",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-19",
+   "group": "美东",
+   "sku": "DEMO-003",
+   "qty": 4
+  },
+  {
+   "date": "2026-11-19",
+   "group": "美东",
+   "sku": "DEMO-004",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-19",
+   "group": "美东",
+   "sku": "DEMO-005",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-19",
+   "group": "美西",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-19",
+   "group": "美西",
+   "sku": "DEMO-003",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-20",
+   "group": "亚特兰大",
+   "sku": "DEMO-001",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-20",
+   "group": "休斯顿",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-20",
+   "group": "休斯顿",
+   "sku": "DEMO-004",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-20",
+   "group": "美东",
+   "sku": "DEMO-001",
+   "qty": 11
+  },
+  {
+   "date": "2026-11-20",
+   "group": "美东",
+   "sku": "DEMO-002",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-20",
+   "group": "美东",
+   "sku": "DEMO-003",
+   "qty": 4
+  },
+  {
+   "date": "2026-11-20",
+   "group": "美东",
+   "sku": "DEMO-004",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-20",
+   "group": "美东",
+   "sku": "DEMO-005",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-20",
+   "group": "美西",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-20",
+   "group": "美西",
+   "sku": "DEMO-003",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-21",
+   "group": "亚特兰大",
+   "sku": "DEMO-001",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-21",
+   "group": "休斯顿",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-21",
+   "group": "休斯顿",
+   "sku": "DEMO-004",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-21",
+   "group": "美东",
+   "sku": "DEMO-001",
+   "qty": 9
+  },
+  {
+   "date": "2026-11-21",
+   "group": "美东",
+   "sku": "DEMO-002",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-21",
+   "group": "美东",
+   "sku": "DEMO-003",
+   "qty": 4
+  },
+  {
+   "date": "2026-11-21",
+   "group": "美东",
+   "sku": "DEMO-004",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-21",
+   "group": "美东",
+   "sku": "DEMO-005",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-21",
+   "group": "美西",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-21",
+   "group": "美西",
+   "sku": "DEMO-003",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-23",
+   "group": "美东",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-23",
+   "group": "美东",
+   "sku": "DEMO-003",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-23",
+   "group": "美东",
+   "sku": "DEMO-004",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-24",
+   "group": "亚特兰大",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-24",
+   "group": "休斯顿",
+   "sku": "DEMO-001",
+   "qty": 5
+  },
+  {
+   "date": "2026-11-24",
+   "group": "休斯顿",
+   "sku": "DEMO-004",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-24",
+   "group": "美东",
+   "sku": "DEMO-001",
+   "qty": 18
+  },
+  {
+   "date": "2026-11-24",
+   "group": "美东",
+   "sku": "DEMO-002",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-24",
+   "group": "美东",
+   "sku": "DEMO-003",
+   "qty": 8
+  },
+  {
+   "date": "2026-11-24",
+   "group": "美东",
+   "sku": "DEMO-004",
+   "qty": 5
+  },
+  {
+   "date": "2026-11-24",
+   "group": "美东",
+   "sku": "DEMO-005",
+   "qty": 5
+  },
+  {
+   "date": "2026-11-24",
+   "group": "美西",
+   "sku": "DEMO-001",
+   "qty": 5
+  },
+  {
+   "date": "2026-11-24",
+   "group": "美西",
+   "sku": "DEMO-003",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-25",
+   "group": "亚特兰大",
+   "sku": "DEMO-001",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-25",
+   "group": "休斯顿",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-25",
+   "group": "休斯顿",
+   "sku": "DEMO-004",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-25",
+   "group": "美东",
+   "sku": "DEMO-001",
+   "qty": 14
+  },
+  {
+   "date": "2026-11-25",
+   "group": "美东",
+   "sku": "DEMO-002",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-25",
+   "group": "美东",
+   "sku": "DEMO-003",
+   "qty": 5
+  },
+  {
+   "date": "2026-11-25",
+   "group": "美东",
+   "sku": "DEMO-004",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-25",
+   "group": "美东",
+   "sku": "DEMO-005",
+   "qty": 4
+  },
+  {
+   "date": "2026-11-25",
+   "group": "美西",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-25",
+   "group": "美西",
+   "sku": "DEMO-003",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-26",
+   "group": "亚特兰大",
+   "sku": "DEMO-001",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-26",
+   "group": "休斯顿",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-26",
+   "group": "休斯顿",
+   "sku": "DEMO-004",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-26",
+   "group": "美东",
+   "sku": "DEMO-001",
+   "qty": 11
+  },
+  {
+   "date": "2026-11-26",
+   "group": "美东",
+   "sku": "DEMO-002",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-26",
+   "group": "美东",
+   "sku": "DEMO-003",
+   "qty": 4
+  },
+  {
+   "date": "2026-11-26",
+   "group": "美东",
+   "sku": "DEMO-004",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-26",
+   "group": "美东",
+   "sku": "DEMO-005",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-26",
+   "group": "美西",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-26",
+   "group": "美西",
+   "sku": "DEMO-003",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-27",
+   "group": "亚特兰大",
+   "sku": "DEMO-001",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-27",
+   "group": "休斯顿",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-27",
+   "group": "休斯顿",
+   "sku": "DEMO-004",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-27",
+   "group": "美东",
+   "sku": "DEMO-001",
+   "qty": 11
+  },
+  {
+   "date": "2026-11-27",
+   "group": "美东",
+   "sku": "DEMO-002",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-27",
+   "group": "美东",
+   "sku": "DEMO-003",
+   "qty": 4
+  },
+  {
+   "date": "2026-11-27",
+   "group": "美东",
+   "sku": "DEMO-004",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-27",
+   "group": "美东",
+   "sku": "DEMO-005",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-27",
+   "group": "美西",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-27",
+   "group": "美西",
+   "sku": "DEMO-003",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-28",
+   "group": "亚特兰大",
+   "sku": "DEMO-001",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-28",
+   "group": "休斯顿",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-28",
+   "group": "休斯顿",
+   "sku": "DEMO-004",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-28",
+   "group": "美东",
+   "sku": "DEMO-001",
+   "qty": 9
+  },
+  {
+   "date": "2026-11-28",
+   "group": "美东",
+   "sku": "DEMO-002",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-28",
+   "group": "美东",
+   "sku": "DEMO-003",
+   "qty": 4
+  },
+  {
+   "date": "2026-11-28",
+   "group": "美东",
+   "sku": "DEMO-004",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-28",
+   "group": "美东",
+   "sku": "DEMO-005",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-28",
+   "group": "美西",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-28",
+   "group": "美西",
+   "sku": "DEMO-003",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-30",
+   "group": "美东",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-30",
+   "group": "美东",
+   "sku": "DEMO-003",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-30",
+   "group": "美东",
+   "sku": "DEMO-004",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-01",
+   "group": "亚特兰大",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-01",
+   "group": "休斯顿",
+   "sku": "DEMO-001",
+   "qty": 5
+  },
+  {
+   "date": "2026-12-01",
+   "group": "休斯顿",
+   "sku": "DEMO-004",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-01",
+   "group": "美东",
+   "sku": "DEMO-001",
+   "qty": 17
+  },
+  {
+   "date": "2026-12-01",
+   "group": "美东",
+   "sku": "DEMO-002",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-01",
+   "group": "美东",
+   "sku": "DEMO-003",
+   "qty": 7
+  },
+  {
+   "date": "2026-12-01",
+   "group": "美东",
+   "sku": "DEMO-004",
+   "qty": 5
+  },
+  {
+   "date": "2026-12-01",
+   "group": "美东",
+   "sku": "DEMO-005",
+   "qty": 5
+  },
+  {
+   "date": "2026-12-01",
+   "group": "美西",
+   "sku": "DEMO-001",
+   "qty": 5
+  },
+  {
+   "date": "2026-12-01",
+   "group": "美西",
+   "sku": "DEMO-003",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-02",
+   "group": "亚特兰大",
+   "sku": "DEMO-001",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-02",
+   "group": "休斯顿",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-02",
+   "group": "休斯顿",
+   "sku": "DEMO-004",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-02",
+   "group": "美东",
+   "sku": "DEMO-001",
+   "qty": 13
+  },
+  {
+   "date": "2026-12-02",
+   "group": "美东",
+   "sku": "DEMO-002",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-02",
+   "group": "美东",
+   "sku": "DEMO-003",
+   "qty": 5
+  },
+  {
+   "date": "2026-12-02",
+   "group": "美东",
+   "sku": "DEMO-004",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-02",
+   "group": "美东",
+   "sku": "DEMO-005",
+   "qty": 4
+  },
+  {
+   "date": "2026-12-02",
+   "group": "美西",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-02",
+   "group": "美西",
+   "sku": "DEMO-003",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-03",
+   "group": "亚特兰大",
+   "sku": "DEMO-001",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-03",
+   "group": "休斯顿",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-03",
+   "group": "休斯顿",
+   "sku": "DEMO-004",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-03",
+   "group": "美东",
+   "sku": "DEMO-001",
+   "qty": 10
+  },
+  {
+   "date": "2026-12-03",
+   "group": "美东",
+   "sku": "DEMO-002",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-03",
+   "group": "美东",
+   "sku": "DEMO-003",
+   "qty": 4
+  },
+  {
+   "date": "2026-12-03",
+   "group": "美东",
+   "sku": "DEMO-004",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-03",
+   "group": "美东",
+   "sku": "DEMO-005",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-03",
+   "group": "美西",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-03",
+   "group": "美西",
+   "sku": "DEMO-003",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-04",
+   "group": "亚特兰大",
+   "sku": "DEMO-001",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-04",
+   "group": "休斯顿",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-04",
+   "group": "休斯顿",
+   "sku": "DEMO-004",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-04",
+   "group": "美东",
+   "sku": "DEMO-001",
+   "qty": 10
+  },
+  {
+   "date": "2026-12-04",
+   "group": "美东",
+   "sku": "DEMO-002",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-04",
+   "group": "美东",
+   "sku": "DEMO-003",
+   "qty": 4
+  },
+  {
+   "date": "2026-12-04",
+   "group": "美东",
+   "sku": "DEMO-004",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-04",
+   "group": "美东",
+   "sku": "DEMO-005",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-04",
+   "group": "美西",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-04",
+   "group": "美西",
+   "sku": "DEMO-003",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-05",
+   "group": "亚特兰大",
+   "sku": "DEMO-001",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-05",
+   "group": "休斯顿",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-05",
+   "group": "休斯顿",
+   "sku": "DEMO-004",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-05",
+   "group": "美东",
+   "sku": "DEMO-001",
+   "qty": 8
+  },
+  {
+   "date": "2026-12-05",
+   "group": "美东",
+   "sku": "DEMO-002",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-05",
+   "group": "美东",
+   "sku": "DEMO-003",
+   "qty": 4
+  },
+  {
+   "date": "2026-12-05",
+   "group": "美东",
+   "sku": "DEMO-004",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-05",
+   "group": "美东",
+   "sku": "DEMO-005",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-05",
+   "group": "美西",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-05",
+   "group": "美西",
+   "sku": "DEMO-003",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-07",
+   "group": "美东",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-07",
+   "group": "美东",
+   "sku": "DEMO-003",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-07",
+   "group": "美东",
+   "sku": "DEMO-004",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-08",
+   "group": "亚特兰大",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-08",
+   "group": "休斯顿",
+   "sku": "DEMO-001",
+   "qty": 6
+  },
+  {
+   "date": "2026-12-08",
+   "group": "休斯顿",
+   "sku": "DEMO-004",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-08",
+   "group": "美东",
+   "sku": "DEMO-001",
+   "qty": 21
+  },
+  {
+   "date": "2026-12-08",
+   "group": "美东",
+   "sku": "DEMO-002",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-08",
+   "group": "美东",
+   "sku": "DEMO-003",
+   "qty": 9
+  },
+  {
+   "date": "2026-12-08",
+   "group": "美东",
+   "sku": "DEMO-004",
+   "qty": 6
+  },
+  {
+   "date": "2026-12-08",
+   "group": "美东",
+   "sku": "DEMO-005",
+   "qty": 6
+  },
+  {
+   "date": "2026-12-08",
+   "group": "美西",
+   "sku": "DEMO-001",
+   "qty": 6
+  },
+  {
+   "date": "2026-12-08",
+   "group": "美西",
+   "sku": "DEMO-003",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-09",
+   "group": "亚特兰大",
+   "sku": "DEMO-001",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-09",
+   "group": "休斯顿",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-09",
+   "group": "休斯顿",
+   "sku": "DEMO-004",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-09",
+   "group": "美东",
+   "sku": "DEMO-001",
+   "qty": 16
+  },
+  {
+   "date": "2026-12-09",
+   "group": "美东",
+   "sku": "DEMO-002",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-09",
+   "group": "美东",
+   "sku": "DEMO-003",
+   "qty": 6
+  },
+  {
+   "date": "2026-12-09",
+   "group": "美东",
+   "sku": "DEMO-004",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-09",
+   "group": "美西",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-09",
+   "group": "美西",
+   "sku": "DEMO-003",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-10",
+   "group": "亚特兰大",
+   "sku": "DEMO-001",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-10",
+   "group": "休斯顿",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-10",
+   "group": "休斯顿",
+   "sku": "DEMO-004",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-10",
+   "group": "美东",
+   "sku": "DEMO-001",
+   "qty": 13
+  },
+  {
+   "date": "2026-12-10",
+   "group": "美东",
+   "sku": "DEMO-002",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-10",
+   "group": "美东",
+   "sku": "DEMO-003",
+   "qty": 5
+  },
+  {
+   "date": "2026-12-10",
+   "group": "美东",
+   "sku": "DEMO-004",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-10",
+   "group": "美西",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-10",
+   "group": "美西",
+   "sku": "DEMO-003",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-11",
+   "group": "亚特兰大",
+   "sku": "DEMO-001",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-11",
+   "group": "休斯顿",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-11",
+   "group": "休斯顿",
+   "sku": "DEMO-004",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-11",
+   "group": "美东",
+   "sku": "DEMO-001",
+   "qty": 13
+  },
+  {
+   "date": "2026-12-11",
+   "group": "美东",
+   "sku": "DEMO-002",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-11",
+   "group": "美东",
+   "sku": "DEMO-003",
+   "qty": 5
+  },
+  {
+   "date": "2026-12-11",
+   "group": "美东",
+   "sku": "DEMO-004",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-11",
+   "group": "美西",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-11",
+   "group": "美西",
+   "sku": "DEMO-003",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-12",
+   "group": "亚特兰大",
+   "sku": "DEMO-001",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-12",
+   "group": "休斯顿",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-12",
+   "group": "休斯顿",
+   "sku": "DEMO-004",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-12",
+   "group": "美东",
+   "sku": "DEMO-001",
+   "qty": 10
+  },
+  {
+   "date": "2026-12-12",
+   "group": "美东",
+   "sku": "DEMO-002",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-12",
+   "group": "美东",
+   "sku": "DEMO-003",
+   "qty": 5
+  },
+  {
+   "date": "2026-12-12",
+   "group": "美东",
+   "sku": "DEMO-004",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-12",
+   "group": "美西",
+   "sku": "DEMO-001",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-12",
+   "group": "美西",
+   "sku": "DEMO-003",
+   "qty": 2
+  }
+ ],
+ "outboundPlatformDaily": [
+  {
+   "date": "2026-11-13",
+   "group": "亚特兰大",
+   "platformCode": "31",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-13",
+   "group": "亚特兰大",
+   "platformCode": "34",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-13",
+   "group": "休斯顿",
+   "platformCode": "31",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-13",
+   "group": "休斯顿",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-13",
+   "group": "美东",
+   "platformCode": "31",
+   "qty": 13
+  },
+  {
+   "date": "2026-11-13",
+   "group": "美东",
+   "platformCode": "34",
+   "qty": 9
+  },
+  {
+   "date": "2026-11-13",
+   "group": "美西",
+   "platformCode": "31",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-13",
+   "group": "美西",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-14",
+   "group": "亚特兰大",
+   "platformCode": "31",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-14",
+   "group": "亚特兰大",
+   "platformCode": "34",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-14",
+   "group": "休斯顿",
+   "platformCode": "31",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-14",
+   "group": "休斯顿",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-14",
+   "group": "美东",
+   "platformCode": "31",
+   "qty": 12
+  },
+  {
+   "date": "2026-11-14",
+   "group": "美东",
+   "platformCode": "34",
+   "qty": 8
+  },
+  {
+   "date": "2026-11-14",
+   "group": "美西",
+   "platformCode": "31",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-14",
+   "group": "美西",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-16",
+   "group": "美东",
+   "platformCode": "31",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-16",
+   "group": "美东",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-17",
+   "group": "亚特兰大",
+   "platformCode": "31",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-17",
+   "group": "亚特兰大",
+   "platformCode": "34",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-17",
+   "group": "休斯顿",
+   "platformCode": "31",
+   "qty": 4
+  },
+  {
+   "date": "2026-11-17",
+   "group": "休斯顿",
+   "platformCode": "34",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-17",
+   "group": "美东",
+   "platformCode": "31",
+   "qty": 23
+  },
+  {
+   "date": "2026-11-17",
+   "group": "美东",
+   "platformCode": "34",
+   "qty": 15
+  },
+  {
+   "date": "2026-11-17",
+   "group": "美西",
+   "platformCode": "31",
+   "qty": 4
+  },
+  {
+   "date": "2026-11-17",
+   "group": "美西",
+   "platformCode": "34",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-18",
+   "group": "亚特兰大",
+   "platformCode": "31",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-18",
+   "group": "亚特兰大",
+   "platformCode": "34",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-18",
+   "group": "休斯顿",
+   "platformCode": "31",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-18",
+   "group": "休斯顿",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-18",
+   "group": "美东",
+   "platformCode": "31",
+   "qty": 16
+  },
+  {
+   "date": "2026-11-18",
+   "group": "美东",
+   "platformCode": "34",
+   "qty": 11
+  },
+  {
+   "date": "2026-11-18",
+   "group": "美西",
+   "platformCode": "31",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-18",
+   "group": "美西",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-19",
+   "group": "亚特兰大",
+   "platformCode": "31",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-19",
+   "group": "亚特兰大",
+   "platformCode": "34",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-19",
+   "group": "休斯顿",
+   "platformCode": "31",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-19",
+   "group": "休斯顿",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-19",
+   "group": "美东",
+   "platformCode": "31",
+   "qty": 13
+  },
+  {
+   "date": "2026-11-19",
+   "group": "美东",
+   "platformCode": "34",
+   "qty": 9
+  },
+  {
+   "date": "2026-11-19",
+   "group": "美西",
+   "platformCode": "31",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-19",
+   "group": "美西",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-20",
+   "group": "亚特兰大",
+   "platformCode": "31",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-20",
+   "group": "亚特兰大",
+   "platformCode": "34",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-20",
+   "group": "休斯顿",
+   "platformCode": "31",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-20",
+   "group": "休斯顿",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-20",
+   "group": "美东",
+   "platformCode": "31",
+   "qty": 13
+  },
+  {
+   "date": "2026-11-20",
+   "group": "美东",
+   "platformCode": "34",
+   "qty": 9
+  },
+  {
+   "date": "2026-11-20",
+   "group": "美西",
+   "platformCode": "31",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-20",
+   "group": "美西",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-21",
+   "group": "亚特兰大",
+   "platformCode": "31",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-21",
+   "group": "亚特兰大",
+   "platformCode": "34",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-21",
+   "group": "休斯顿",
+   "platformCode": "31",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-21",
+   "group": "休斯顿",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-21",
+   "group": "美东",
+   "platformCode": "31",
+   "qty": 12
+  },
+  {
+   "date": "2026-11-21",
+   "group": "美东",
+   "platformCode": "34",
+   "qty": 8
+  },
+  {
+   "date": "2026-11-21",
+   "group": "美西",
+   "platformCode": "31",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-21",
+   "group": "美西",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-23",
+   "group": "美东",
+   "platformCode": "31",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-23",
+   "group": "美东",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-24",
+   "group": "亚特兰大",
+   "platformCode": "31",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-24",
+   "group": "亚特兰大",
+   "platformCode": "34",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-24",
+   "group": "休斯顿",
+   "platformCode": "31",
+   "qty": 4
+  },
+  {
+   "date": "2026-11-24",
+   "group": "休斯顿",
+   "platformCode": "34",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-24",
+   "group": "美东",
+   "platformCode": "31",
+   "qty": 23
+  },
+  {
+   "date": "2026-11-24",
+   "group": "美东",
+   "platformCode": "34",
+   "qty": 15
+  },
+  {
+   "date": "2026-11-24",
+   "group": "美西",
+   "platformCode": "31",
+   "qty": 4
+  },
+  {
+   "date": "2026-11-24",
+   "group": "美西",
+   "platformCode": "34",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-25",
+   "group": "亚特兰大",
+   "platformCode": "31",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-25",
+   "group": "亚特兰大",
+   "platformCode": "34",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-25",
+   "group": "休斯顿",
+   "platformCode": "31",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-25",
+   "group": "休斯顿",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-25",
+   "group": "美东",
+   "platformCode": "31",
+   "qty": 16
+  },
+  {
+   "date": "2026-11-25",
+   "group": "美东",
+   "platformCode": "34",
+   "qty": 11
+  },
+  {
+   "date": "2026-11-25",
+   "group": "美西",
+   "platformCode": "31",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-25",
+   "group": "美西",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-26",
+   "group": "亚特兰大",
+   "platformCode": "31",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-26",
+   "group": "亚特兰大",
+   "platformCode": "34",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-26",
+   "group": "休斯顿",
+   "platformCode": "31",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-26",
+   "group": "休斯顿",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-26",
+   "group": "美东",
+   "platformCode": "31",
+   "qty": 13
+  },
+  {
+   "date": "2026-11-26",
+   "group": "美东",
+   "platformCode": "34",
+   "qty": 9
+  },
+  {
+   "date": "2026-11-26",
+   "group": "美西",
+   "platformCode": "31",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-26",
+   "group": "美西",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-27",
+   "group": "亚特兰大",
+   "platformCode": "31",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-27",
+   "group": "亚特兰大",
+   "platformCode": "34",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-27",
+   "group": "休斯顿",
+   "platformCode": "31",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-27",
+   "group": "休斯顿",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-27",
+   "group": "美东",
+   "platformCode": "31",
+   "qty": 13
+  },
+  {
+   "date": "2026-11-27",
+   "group": "美东",
+   "platformCode": "34",
+   "qty": 9
+  },
+  {
+   "date": "2026-11-27",
+   "group": "美西",
+   "platformCode": "31",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-27",
+   "group": "美西",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-28",
+   "group": "亚特兰大",
+   "platformCode": "31",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-28",
+   "group": "亚特兰大",
+   "platformCode": "34",
+   "qty": 1
+  },
+  {
+   "date": "2026-11-28",
+   "group": "休斯顿",
+   "platformCode": "31",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-28",
+   "group": "休斯顿",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-28",
+   "group": "美东",
+   "platformCode": "31",
+   "qty": 12
+  },
+  {
+   "date": "2026-11-28",
+   "group": "美东",
+   "platformCode": "34",
+   "qty": 8
+  },
+  {
+   "date": "2026-11-28",
+   "group": "美西",
+   "platformCode": "31",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-28",
+   "group": "美西",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-11-30",
+   "group": "美东",
+   "platformCode": "31",
+   "qty": 3
+  },
+  {
+   "date": "2026-11-30",
+   "group": "美东",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-01",
+   "group": "亚特兰大",
+   "platformCode": "31",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-01",
+   "group": "亚特兰大",
+   "platformCode": "34",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-01",
+   "group": "休斯顿",
+   "platformCode": "31",
+   "qty": 4
+  },
+  {
+   "date": "2026-12-01",
+   "group": "休斯顿",
+   "platformCode": "34",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-01",
+   "group": "美东",
+   "platformCode": "31",
+   "qty": 22
+  },
+  {
+   "date": "2026-12-01",
+   "group": "美东",
+   "platformCode": "34",
+   "qty": 14
+  },
+  {
+   "date": "2026-12-01",
+   "group": "美西",
+   "platformCode": "31",
+   "qty": 4
+  },
+  {
+   "date": "2026-12-01",
+   "group": "美西",
+   "platformCode": "34",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-02",
+   "group": "亚特兰大",
+   "platformCode": "31",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-02",
+   "group": "亚特兰大",
+   "platformCode": "34",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-02",
+   "group": "休斯顿",
+   "platformCode": "31",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-02",
+   "group": "休斯顿",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-02",
+   "group": "美东",
+   "platformCode": "31",
+   "qty": 16
+  },
+  {
+   "date": "2026-12-02",
+   "group": "美东",
+   "platformCode": "34",
+   "qty": 10
+  },
+  {
+   "date": "2026-12-02",
+   "group": "美西",
+   "platformCode": "31",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-02",
+   "group": "美西",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-03",
+   "group": "亚特兰大",
+   "platformCode": "31",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-03",
+   "group": "亚特兰大",
+   "platformCode": "34",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-03",
+   "group": "休斯顿",
+   "platformCode": "31",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-03",
+   "group": "休斯顿",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-03",
+   "group": "美东",
+   "platformCode": "31",
+   "qty": 13
+  },
+  {
+   "date": "2026-12-03",
+   "group": "美东",
+   "platformCode": "34",
+   "qty": 8
+  },
+  {
+   "date": "2026-12-03",
+   "group": "美西",
+   "platformCode": "31",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-03",
+   "group": "美西",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-04",
+   "group": "亚特兰大",
+   "platformCode": "31",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-04",
+   "group": "亚特兰大",
+   "platformCode": "34",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-04",
+   "group": "休斯顿",
+   "platformCode": "31",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-04",
+   "group": "休斯顿",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-04",
+   "group": "美东",
+   "platformCode": "31",
+   "qty": 13
+  },
+  {
+   "date": "2026-12-04",
+   "group": "美东",
+   "platformCode": "34",
+   "qty": 8
+  },
+  {
+   "date": "2026-12-04",
+   "group": "美西",
+   "platformCode": "31",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-04",
+   "group": "美西",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-05",
+   "group": "亚特兰大",
+   "platformCode": "31",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-05",
+   "group": "亚特兰大",
+   "platformCode": "34",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-05",
+   "group": "休斯顿",
+   "platformCode": "31",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-05",
+   "group": "休斯顿",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-05",
+   "group": "美东",
+   "platformCode": "31",
+   "qty": 11
+  },
+  {
+   "date": "2026-12-05",
+   "group": "美东",
+   "platformCode": "34",
+   "qty": 8
+  },
+  {
+   "date": "2026-12-05",
+   "group": "美西",
+   "platformCode": "31",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-05",
+   "group": "美西",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-07",
+   "group": "美东",
+   "platformCode": "31",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-07",
+   "group": "美东",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-08",
+   "group": "亚特兰大",
+   "platformCode": "31",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-08",
+   "group": "亚特兰大",
+   "platformCode": "34",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-08",
+   "group": "休斯顿",
+   "platformCode": "31",
+   "qty": 5
+  },
+  {
+   "date": "2026-12-08",
+   "group": "休斯顿",
+   "platformCode": "34",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-08",
+   "group": "美东",
+   "platformCode": "31",
+   "qty": 26
+  },
+  {
+   "date": "2026-12-08",
+   "group": "美东",
+   "platformCode": "34",
+   "qty": 18
+  },
+  {
+   "date": "2026-12-08",
+   "group": "美西",
+   "platformCode": "31",
+   "qty": 5
+  },
+  {
+   "date": "2026-12-08",
+   "group": "美西",
+   "platformCode": "34",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-09",
+   "group": "亚特兰大",
+   "platformCode": "31",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-09",
+   "group": "亚特兰大",
+   "platformCode": "34",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-09",
+   "group": "休斯顿",
+   "platformCode": "31",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-09",
+   "group": "休斯顿",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-09",
+   "group": "美东",
+   "platformCode": "31",
+   "qty": 16
+  },
+  {
+   "date": "2026-12-09",
+   "group": "美东",
+   "platformCode": "34",
+   "qty": 10
+  },
+  {
+   "date": "2026-12-09",
+   "group": "美西",
+   "platformCode": "31",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-09",
+   "group": "美西",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-10",
+   "group": "亚特兰大",
+   "platformCode": "31",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-10",
+   "group": "亚特兰大",
+   "platformCode": "34",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-10",
+   "group": "休斯顿",
+   "platformCode": "31",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-10",
+   "group": "休斯顿",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-10",
+   "group": "美东",
+   "platformCode": "31",
+   "qty": 13
+  },
+  {
+   "date": "2026-12-10",
+   "group": "美东",
+   "platformCode": "34",
+   "qty": 9
+  },
+  {
+   "date": "2026-12-10",
+   "group": "美西",
+   "platformCode": "31",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-10",
+   "group": "美西",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-11",
+   "group": "亚特兰大",
+   "platformCode": "31",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-11",
+   "group": "亚特兰大",
+   "platformCode": "34",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-11",
+   "group": "休斯顿",
+   "platformCode": "31",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-11",
+   "group": "休斯顿",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-11",
+   "group": "美东",
+   "platformCode": "31",
+   "qty": 13
+  },
+  {
+   "date": "2026-12-11",
+   "group": "美东",
+   "platformCode": "34",
+   "qty": 9
+  },
+  {
+   "date": "2026-12-11",
+   "group": "美西",
+   "platformCode": "31",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-11",
+   "group": "美西",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-12",
+   "group": "亚特兰大",
+   "platformCode": "31",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-12",
+   "group": "亚特兰大",
+   "platformCode": "34",
+   "qty": 1
+  },
+  {
+   "date": "2026-12-12",
+   "group": "休斯顿",
+   "platformCode": "31",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-12",
+   "group": "休斯顿",
+   "platformCode": "34",
+   "qty": 2
+  },
+  {
+   "date": "2026-12-12",
+   "group": "美东",
+   "platformCode": "31",
+   "qty": 11
+  },
+  {
+   "date": "2026-12-12",
+   "group": "美东",
+   "platformCode": "34",
+   "qty": 8
+  },
+  {
+   "date": "2026-12-12",
+   "group": "美西",
+   "platformCode": "31",
+   "qty": 3
+  },
+  {
+   "date": "2026-12-12",
+   "group": "美西",
+   "platformCode": "34",
+   "qty": 2
+  }
+ ],
+ "vessels": [
+  {
+   "containerNo": "DEMO-CN-A",
+   "blNo": null,
+   "pod": "纽约 NY",
+   "etd": "2026-11-27",
+   "eta": "2026-12-16",
+   "vessel": "DEMO VESSEL",
+   "voyage": "001E",
+   "source": "ds",
+   "status": ""
+  },
+  {
+   "containerNo": "DEMO-CN-B",
+   "blNo": null,
+   "pod": "休斯顿 HOU",
+   "etd": "2026-11-20",
+   "eta": "2026-12-14",
+   "vessel": "DEMO VESSEL",
+   "voyage": "002E",
+   "source": "ds",
+   "status": ""
+  },
+  {
+   "containerNo": "DEMO-CN-C",
+   "blNo": null,
+   "pod": "萨凡纳 SAV",
+   "etd": "2026-12-18",
+   "eta": "2027-01-10",
+   "vessel": "DEMO VESSEL",
+   "voyage": "003E",
+   "source": "ds",
+   "status": ""
+  },
+  {
+   "containerNo": "DEMO-CN-X",
+   "blNo": null,
+   "pod": "纽约 NY",
+   "etd": "2026-12-20",
+   "eta": "2027-01-20",
+   "vessel": "DEMO VESSEL",
+   "voyage": "009E",
+   "source": "ds",
+   "status": ""
+  }
+ ],
+ "purchases": [
+  {
+   "containerNo": "DEMO-CN-A",
+   "contractNo": "DEMO-PO-001",
+   "category": "衣架甲",
+   "pack": 50,
+   "qty": 300,
+   "unit": "套",
+   "supplier": "DEMO 供应商"
+  },
+  {
+   "containerNo": "DEMO-CN-B",
+   "contractNo": "DEMO-PO-002",
+   "category": "衣架甲",
+   "pack": 50,
+   "qty": 200,
+   "unit": "套",
+   "supplier": "DEMO 供应商"
+  },
+  {
+   "containerNo": "DEMO-CN-C",
+   "contractNo": "DEMO-PO-003",
+   "category": "衣架甲",
+   "pack": 20,
+   "qty": 150,
+   "unit": "套",
+   "supplier": "DEMO 供应商"
+  },
+  {
+   "containerNo": "DEMO-CN-D",
+   "contractNo": "DEMO-PO-004",
+   "category": "衣架乙",
+   "pack": 10,
+   "qty": 100,
+   "unit": "套",
+   "supplier": "DEMO 供应商"
+  },
+  {
+   "containerNo": "DEMO-CN-X",
+   "contractNo": "DEMO-PO-005",
+   "category": "衣架甲",
+   "pack": 50,
+   "qty": 120,
+   "unit": "套",
+   "supplier": "DEMO 供应商"
+  }
+ ],
+ "boxSpecs": [
+  {
+   "id": "box-a-50",
+   "name": "衣架甲 50个装",
+   "innerLengthCm": 40,
+   "innerWidthCm": 30,
+   "innerHeightCm": 15,
+   "innerVolumeM3": 0.018,
+   "perInnerBox": 1,
+   "source": "示例尺寸表"
+  },
+  {
+   "id": "box-a-20",
+   "name": "衣架甲 20个装",
+   "innerLengthCm": 40,
+   "innerWidthCm": 30,
+   "innerHeightCm": 6,
+   "innerVolumeM3": 0.0072,
+   "perInnerBox": 1,
+   "source": "示例尺寸表"
+  },
+  {
+   "id": "box-b-10",
+   "name": "衣架乙 10个装",
+   "innerLengthCm": 35,
+   "innerWidthCm": 25,
+   "innerHeightCm": 4,
+   "innerVolumeM3": 0.0035,
+   "perInnerBox": 1,
+   "source": "示例尺寸表"
+  }
+ ],
+ "issues": [
+  {
+   "code": "MISSING_INBOUND_FOR_CONTAINER",
+   "level": "warn",
+   "scope": "container",
+   "ref": "DEMO-CN-X",
+   "message": "采购有柜号但本期入库单无记录，未计入在途"
+  }
+ ],
+ "quality": [
+  {
+   "item": "入库单历史深度",
+   "level": "medium",
+   "detail": "接口仅返回近期入库单，更早历史不可回溯",
+   "handling": "在途自接入日起累积"
+  },
+  {
+   "item": "未接入主体",
+   "level": "high",
+   "detail": "DEMO 未接入系列使用独立账号，本期不可见",
+   "handling": "页面顶部提示覆盖不全，不补零"
+  }
+ ]
+}

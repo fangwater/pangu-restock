@@ -1,0 +1,276 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://198.84.104.201/restock/schemas/snapshot.schema.json",
+  "title": "Pangu Restock 完整数据截面",
+  "description": "备货系统按日期提交的完整业务截面。未列字段原样保留；数值不得为字符串。日期均为仓本地时区归日。",
+  "type": "object",
+  "required": ["date", "meta", "config", "skus", "stock", "inboundOrders", "outboundDaily"],
+  "additionalProperties": true,
+  "properties": {
+    "date": { "type": "string", "format": "date", "description": "业务日期 YYYY-MM-DD，必须等于 PUT 路径日期" },
+    "meta": { "$ref": "#/$defs/meta" },
+    "config": { "$ref": "#/$defs/config" },
+    "skus": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/sku" } },
+    "stock": { "type": "array", "items": { "$ref": "#/$defs/stockRow" } },
+    "inboundOrders": { "type": "array", "items": { "$ref": "#/$defs/inboundOrder" } },
+    "outboundDaily": { "type": "array", "items": { "$ref": "#/$defs/outboundDaily" } },
+    "outboundPlatformDaily": { "type": "array", "items": { "$ref": "#/$defs/platformDaily" } },
+    "vessels": { "type": "array", "items": { "$ref": "#/$defs/vessel" } },
+    "purchases": { "type": "array", "items": { "$ref": "#/$defs/purchase" } },
+    "boxSpecs": { "type": "array", "items": { "$ref": "#/$defs/boxSpec" } },
+    "issues": { "type": "array", "items": { "$ref": "#/$defs/issue" } },
+    "quality": { "type": "array", "items": { "$ref": "#/$defs/quality" } }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "required": ["code", "name", "status", "fetchedAt"],
+      "properties": {
+        "code": { "type": "string" },
+        "name": { "type": "string" },
+        "api": { "type": "string" },
+        "scope": { "type": "string" },
+        "status": { "type": "string", "enum": ["ok", "partial", "missing"] },
+        "fetchedAt": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": true
+    },
+    "meta": {
+      "type": "object",
+      "required": ["generatedAt", "cutoffDate", "sources"],
+      "properties": {
+        "generatedAt": { "type": "string", "format": "date-time" },
+        "cutoffDate": { "type": "string", "format": "date", "description": "最近完整周六（早于 date）" },
+        "generator": { "type": "string" },
+        "ruleVersion": { "type": "string" },
+        "sources": { "type": "array", "items": { "$ref": "#/$defs/source" } },
+        "unconnectedSubjects": {
+          "type": "array",
+          "items": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" }, "note": { "type": "string" } } }
+        }
+      },
+      "additionalProperties": true
+    },
+    "config": {
+      "type": "object",
+      "required": ["categories", "warehouses", "groups", "params", "transferPolicy"],
+      "properties": {
+        "categories": {
+          "type": "array", "minItems": 1,
+          "items": { "type": "object", "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "order": { "type": "integer" } } }
+        },
+        "warehouses": {
+          "type": "array", "minItems": 1,
+          "items": { "type": "object", "required": ["code", "name", "group", "timezone"], "properties": { "code": { "type": "string" }, "name": { "type": "string" }, "group": { "type": "string" }, "timezone": { "type": "string" } } }
+        },
+        "groups": {
+          "type": "array", "minItems": 1,
+          "items": {
+            "type": "object", "required": ["key", "leadTime"],
+            "properties": {
+              "key": { "type": "string" },
+              "order": { "type": "integer" },
+              "timezone": { "type": "string" },
+              "stopShip": { "type": "boolean" },
+              "ports": { "type": "array", "items": { "type": "string" } },
+              "leadTime": {
+                "type": "object", "required": ["prep", "sea", "port2pick", "pick2shelf"],
+                "properties": { "prep": { "type": "integer", "minimum": 0 }, "sea": { "type": "integer", "minimum": 0 }, "port2pick": { "type": "integer", "minimum": 0 }, "pick2shelf": { "type": "integer", "minimum": 0 } },
+                "additionalProperties": true
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "transferPolicy": {
+          "type": "object", "required": ["stoppedGroups", "targets"],
+          "properties": {
+            "stoppedGroups": { "type": "array", "items": { "type": "string" } },
+            "targets": { "type": "array", "items": { "type": "object", "required": ["group", "ratio"], "properties": { "group": { "type": "string" }, "ratio": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 } } } }
+          },
+          "additionalProperties": true
+        },
+        "params": {
+          "type": "object",
+          "required": ["demandWindow", "trendWindow", "trendCapPct", "minDailyForTrend", "anchorWindow", "soldOutValidDays", "coverage", "pad", "shipBuffer", "containerVolume", "tolerancePct", "projectionDays"],
+          "properties": {
+            "demandWindow": { "type": "integer", "minimum": 1, "maximum": 365 },
+            "trendWindow": { "type": "integer", "minimum": 1, "maximum": 28 },
+            "trendCapPct": { "type": "number", "minimum": 0, "maximum": 100 },
+            "minDailyForTrend": { "type": "number", "minimum": 0 },
+            "anchorWindow": { "type": "integer", "minimum": 1, "maximum": 30 },
+            "soldOutValidDays": { "type": "integer", "minimum": 1 },
+            "coverage": { "type": "integer", "minimum": 0 },
+            "pad": { "type": "integer", "minimum": 0 },
+            "shipBuffer": { "type": "integer", "minimum": 0 },
+            "containerVolume": { "type": "number", "exclusiveMinimum": 0 },
+            "tolerancePct": { "type": "number", "minimum": 0, "maximum": 100 },
+            "projectionDays": { "type": "integer", "minimum": 1, "maximum": 730 },
+            "freeRent": { "type": "integer", "minimum": 0 },
+            "newProductDays": { "type": "integer", "minimum": 0 }
+          },
+          "additionalProperties": true
+        },
+        "seasonFactors": {
+          "type": "array",
+          "items": { "type": "object", "required": ["categoryId", "month", "factor"], "properties": { "categoryId": { "type": "string" }, "month": { "type": "integer", "minimum": 1, "maximum": 12 }, "factor": { "type": "number", "exclusiveMinimum": 0 } } }
+        },
+        "attributes": { "type": "object", "additionalProperties": true, "description": "配置化解析规则：装数/挂钩/颜色/类目/尺寸与主副规则" },
+        "platforms": { "type": "array", "items": { "type": "object", "required": ["code"], "properties": { "code": { "type": "string" }, "name": { "type": "string" } } } },
+        "shopEnabled": { "type": "boolean" }
+      },
+      "additionalProperties": true
+    },
+    "sku": {
+      "type": "object",
+      "required": ["sku", "categoryId", "pack", "lifecycle"],
+      "properties": {
+        "sku": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "categoryId": { "type": "string", "minLength": 1 },
+        "pack": { "type": "integer", "minimum": 1 },
+        "color": { "type": "string" },
+        "hookCount": { "type": "integer", "minimum": 0 },
+        "hookText": { "type": "string" },
+        "size": { "type": "string" },
+        "capacityL": { "type": ["number", "null"] },
+        "lifecycle": { "type": "string", "enum": ["active", "clearance", "discontinued", "new", "pending"] },
+        "boxSpecId": { "type": ["string", "null"] },
+        "substituteMain": { "type": ["string", "null"] },
+        "manualDaily": { "type": ["number", "null"], "minimum": 0 }
+      },
+      "additionalProperties": true
+    },
+    "stockRow": {
+      "type": "object",
+      "required": ["sku", "warehouseCode", "subject", "available", "locked"],
+      "properties": {
+        "sku": { "type": "string" },
+        "warehouseCode": { "type": "string" },
+        "subject": { "type": "string" },
+        "available": { "type": "integer", "minimum": 0 },
+        "locked": { "type": "integer", "minimum": 0 },
+        "transit": { "type": "integer", "minimum": 0 },
+        "operateTime": { "type": ["string", "null"] }
+      },
+      "additionalProperties": true
+    },
+    "inboundOrder": {
+      "type": "object",
+      "required": ["inboundNo", "warehouseCode", "group", "status", "transitState", "qty", "lines"],
+      "properties": {
+        "inboundNo": { "type": "string", "minLength": 1 },
+        "warehouseCode": { "type": "string" },
+        "group": { "type": "string" },
+        "status": { "type": "integer", "enum": [1, 4, 5] },
+        "transitState": { "type": "string", "enum": ["待定船", "已定船待装柜", "在途", "已到港未收货", "已上架", "已取消"] },
+        "expectedDate": { "type": ["string", "null"], "format": "date" },
+        "portEta": { "type": ["string", "null"], "format": "date" },
+        "etd": { "type": ["string", "null"], "format": "date" },
+        "receivedAt": { "type": ["string", "null"] },
+        "shelvedAt": { "type": ["string", "null"] },
+        "containerNo": { "type": ["string", "null"] },
+        "vessel": { "type": ["string", "null"] },
+        "pod": { "type": ["string", "null"] },
+        "qty": { "type": "integer", "minimum": 0 },
+        "purchaseQty": { "type": ["integer", "null"], "minimum": 0 },
+        "confidence": { "type": ["string", "null"], "enum": ["高", "中", "低", null] },
+        "lines": {
+          "type": "array", "minItems": 1,
+          "items": { "type": "object", "required": ["sku", "qty"], "properties": { "sku": { "type": "string" }, "qty": { "type": "integer", "minimum": 1 } } }
+        }
+      },
+      "additionalProperties": true
+    },
+    "outboundDaily": {
+      "type": "object",
+      "required": ["date", "group", "sku", "qty"],
+      "properties": {
+        "date": { "type": "string", "format": "date" },
+        "group": { "type": "string" },
+        "sku": { "type": "string" },
+        "qty": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": true
+    },
+    "platformDaily": {
+      "type": "object",
+      "required": ["date", "group", "platformCode", "qty"],
+      "properties": {
+        "date": { "type": "string", "format": "date" },
+        "group": { "type": "string" },
+        "platformCode": { "type": "string" },
+        "qty": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": true
+    },
+    "vessel": {
+      "type": "object",
+      "required": ["containerNo"],
+      "properties": {
+        "containerNo": { "type": "string", "minLength": 1 },
+        "blNo": { "type": ["string", "null"] },
+        "pod": { "type": ["string", "null"] },
+        "etd": { "type": ["string", "null"], "format": "date" },
+        "eta": { "type": ["string", "null"], "format": "date" },
+        "vessel": { "type": ["string", "null"] },
+        "voyage": { "type": ["string", "null"] },
+        "source": { "type": ["string", "null"] },
+        "status": { "type": ["string", "null"] }
+      },
+      "additionalProperties": true
+    },
+    "purchase": {
+      "type": "object",
+      "required": ["containerNo", "qty"],
+      "properties": {
+        "containerNo": { "type": "string", "minLength": 1 },
+        "contractNo": { "type": ["string", "null"] },
+        "category": { "type": ["string", "null"] },
+        "pack": { "type": ["integer", "null"], "minimum": 1 },
+        "qty": { "type": "integer", "minimum": 0 },
+        "unit": { "type": ["string", "null"] },
+        "supplier": { "type": ["string", "null"] }
+      },
+      "additionalProperties": true
+    },
+    "boxSpec": {
+      "type": "object",
+      "required": ["id", "innerVolumeM3"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "innerLengthCm": { "type": ["number", "null"] },
+        "innerWidthCm": { "type": ["number", "null"] },
+        "innerHeightCm": { "type": ["number", "null"] },
+        "innerVolumeM3": { "type": "number", "exclusiveMinimum": 0 },
+        "perInnerBox": { "type": "integer", "minimum": 1 },
+        "source": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "issue": {
+      "type": "object",
+      "required": ["code", "level", "message"],
+      "properties": {
+        "code": { "type": "string" },
+        "level": { "type": "string", "enum": ["info", "warn", "error"] },
+        "scope": { "type": "string", "enum": ["snapshot", "sku", "container", "inbound"] },
+        "ref": { "type": "string" },
+        "message": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "quality": {
+      "type": "object",
+      "required": ["item", "level", "detail"],
+      "properties": {
+        "item": { "type": "string" },
+        "level": { "type": "string", "enum": ["high", "medium", "low"] },
+        "detail": { "type": "string" },
+        "handling": { "type": "string" }
+      },
+      "additionalProperties": true
+    }
+  }
+}
