@@ -1,0 +1,52 @@
+#!/bin/bash
+# Installed by root outside the checkout. Never run hooks from the synced tree as root.
+set -euo pipefail
+umask 077
+base=/opt/pangu-restock
+source=/srv/pangu-restock/releases
+exec 9>/run/lock/pangu-restock-deploy.lock
+flock 9
+revision=$(readlink "$source/current")
+[[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+target=$base/releases/$revision
+previous=$(readlink "$base/current" || true)
+healthy() {
+    curl --silent --fail --max-time 3 http://127.0.0.1:18132/api/health |
+        python3 -c 'import json,sys; assert json.load(sys.stdin)["revision"] == sys.argv[1]' "$revision" 2>/dev/null
+}
+if [[ "$previous" == "$target" ]] && healthy; then exit 0; fi
+if [[ ! -f "$target" ]]; then
+    stage=$(mktemp -d /var/cache/restock-build/build.XXXXXXXX)
+    trap 'find "$stage" -depth -delete' EXIT
+    chown restock-build:restock-build "$stage"
+    runuser -u restock-git -- tar -C "$source/$revision" -cf - . |
+        runuser -u restock-build -- tar -C "$stage" --no-same-owner -xf -
+    cd "$stage"
+    test ! -e web/assets/data.js
+    test -s web/index.html
+    runuser -u restock-build -- env CGO_ENABLED=0 GOTOOLCHAIN=local /opt/pangu-go/bin/go build -mod=readonly -buildvcs=false -trimpath -ldflags "-X main.revision=$revision" -o ./restock-server .
+    test -f ./restock-server && test ! -L ./restock-server
+    install -o root -g root -m 0755 ./restock-server "$base/releases/.$revision"
+    mv -T "$base/releases/.$revision" "$target"
+    cd "$base"
+fi
+switch_to() {
+    ln -sfn "$1" "$base/.next"
+    mv -Tf "$base/.next" "$base/current"
+}
+switch_to "$target"
+if systemctl restart pangu-restock.service; then
+    for i in {1..15}; do
+        if healthy; then
+            echo "Deployed $revision"
+            exit 0
+        fi
+        sleep 1
+    done
+fi
+if [[ -n "$previous" && "$previous" != "$target" ]]; then
+    switch_to "$previous"
+    systemctl restart pangu-restock.service
+fi
+echo "Deployment failed for $revision" >&2
+exit 1

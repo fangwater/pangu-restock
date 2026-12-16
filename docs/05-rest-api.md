@@ -1,6 +1,6 @@
 # 05 REST API 契约
 
-> 状态：**契约草案，待 Codex 确认与实现**。服务器、路径、数据库尚未配置；本节地址为计划值，上线前以 Codex 部署结果为准。不得向航运项目 `/shipping/api` 写入任何备货数据。
+> 版本 1.0.0。备货服务独立运行。完整截面仅限已登录且在访问名单内的站点用户读取。
 
 ## 1. 基础
 
@@ -34,12 +34,12 @@ claims  {"iss":"workbuddy","aud":"pangu-restock:snapshots","iat":<unix秒>,"exp"
 | PUT | `/api/v1/snapshots/{date}` | JWT | 提交指定日期完整截面（新建/修订） |
 | GET | `/api/v1/snapshots/current` | JWT | 查询当前生效截面摘要 |
 | GET | `/api/v1/snapshots/{date}` | JWT | 查询指定日期最新摘要 + ETag |
-| GET | `/api/v1/snapshots?limit=30` | JWT | 历史截面摘要列表（按日期倒序，可选） |
+| GET | `/api/v1/snapshots?limit=30` | JWT | 历史截面摘要列表（按日期、版本倒序） |
 | POST | `/api/v1/files` | JWT | 上传单个附件（multipart） |
 | GET | `/api/v1/files/{id}` | JWT | 附件元数据 |
-| GET | `/api/v1/files?refType=&refId=` | JWT | 按业务对象列出附件（可选） |
+| GET | `/api/v1/files?refType=&refId=` | JWT | 按业务对象列出附件 |
 | GET | `/api/v1/openapi.json` | 无 | 接口定义 |
-| GET | `/api/state` | 无（同源页面） | 页面只读数据：`{version, id, date, sha256, dataset}` |
+| GET | `/api/state` | 站点登录 | 页面只读数据：`{version, id, date, sha256, dataset}` |
 | GET | `/api/health` | 无 | 存活检查 `{status:"ok"}` |
 
 ## 4. 摘要对象（Summary）
@@ -102,7 +102,7 @@ claims  {"iss":"workbuddy","aud":"pangu-restock:snapshots","iat":<unix秒>,"exp"
   - 缺失 `If-Match`：`428`。
   - `If-Match` 不是该日期当前 ID：`412`（版本冲突，不写入）。
   - 内容（规范化 JSON 的 sha256）与该日期当前一致：`200 {"status":"unchanged", ...}`，不产生新版本。
-  - 内容不同：`200 {"status":"imported","id":7,"version":2,...}`，同一日期行替换，`version` 递增。
+  - 内容不同：`200 {"status":"imported","id":7,"version":2,...}`，同日保留历史版本，`version` 递增。
 - 日期早于当前生效截面日期：`409`（早于当前业务日期，不写入）。
 - 超过 50 MiB：`413`；非 JSON：`415`。
 
@@ -165,7 +165,7 @@ claims  {"iss":"workbuddy","aud":"pangu-restock:snapshots","iat":<unix秒>,"exp"
   "snapshotId": 7,
   "refType": "snapshot",
   "refId": "2026-12-16",
-  "name": "outbound_20261216.csv",
+  "name": "outbound_2026-12-16.csv",
   "label": "出库明细导出",
   "size": 20480,
   "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9",
@@ -186,7 +186,7 @@ claims  {"iss":"workbuddy","aud":"pangu-restock:snapshots","iat":<unix秒>,"exp"
 
 ### 5.9 `GET /api/state`（页面只读）
 
-无需 JWT，同源访问；返回当前生效截面：
+无需 JWT，使用站点登录与访问名单；返回当前生效截面。
 
 ```json
 {

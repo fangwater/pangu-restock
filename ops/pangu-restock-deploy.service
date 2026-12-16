@@ -1,0 +1,8 @@
+[Unit]
+Description=Build and activate synced Pangu Restock release
+After=pangu-restock-sync.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/pangu-restock/deploy
+TimeoutStartSec=10min

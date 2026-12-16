@@ -1,0 +1,28 @@
+[Unit]
+Description=Pangu Restock
+Wants=postgresql.service
+After=postgresql.service
+
+[Service]
+User=pangu-restock
+Group=pangu-restock
+StateDirectory=pangu-restock
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/pangu-restock
+Environment="DATABASE_URL=postgresql:///pangu_restock?host=/var/run/postgresql&user=pangu-restock"
+Environment=RESTOCK_UPLOADS=/var/lib/pangu-restock/uploads
+EnvironmentFile=/etc/pangu-restock/access.env
+ExecStart=/opt/pangu-restock/current
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+PrivateTmp=yes
+PrivateDevices=yes
+InaccessiblePaths=/var/lib/pangu-shipping /etc/pangu-shipping /var/lib/pangu-purchase /etc/pangu-purchase /etc/pangu-backup
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

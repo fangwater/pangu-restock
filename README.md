@@ -3,10 +3,10 @@
 备货（补货）决策系统。Go + PostgreSQL 后端，原生 JavaScript + ECharts 前端，HTTPS REST 交付数据。业务数据由私有工作区生成，通过接口提交；本仓库只存放可公开的源码、设计文档和脱敏示例。
 
 - 仓库：https://github.com/fangwater/pangu-restock （主分支 `main`）
-- 计划访问地址：https://198.84.104.201/restock/
+- 访问地址：https://198.84.104.201/restock/
 - 数据库：PostgreSQL `pangu_restock`
-- 当前阶段：**业务设计与接口契约**，正式开发与数据上传待与 Codex 对齐后开始。
-- 本目录 `pangu-restock/` 即仓库根目录内容（设计文档、接口契约、脱敏示例）。
+- 服务提供完整截面与附件接口、只读库存总览、SKU 分仓和待到货明细、来源与质量清单、提前期和参数。销量预测、拼柜和完整核对等完整页面仍按设计文档由 WorkBuddy 实现。
+- [线上 OpenAPI](https://198.84.104.201/restock/api/v1/openapi.json) · [交付客户端](ops/snapshots.py) · [部署与验收](docs/06-codex-backend.md)
 
 ## 目录
 
@@ -17,7 +17,7 @@ docs/
   03-data-formulas.md     数据来源、状态推导、计算公式与参数
   04-snapshot-json.md     JSON 数据截面结构与校验规则
   05-rest-api.md          REST API 清单、请求/响应示例与错误码
-  06-codex-backend.md     需要 Codex 完成后端/部署事项
+  06-codex-backend.md     后端、部署与验收
 schemas/
   snapshot.schema.json    截面 JSON Schema（2020-12）
 examples/
@@ -28,7 +28,7 @@ AGENTS.md                 数据交付与协作约束
 
 ## 技术架构
 
-- 前后端分离：前端 `web/` 静态资源由 Nginx 在 `/restock/` 提供，只读调用同源 `/restock/api/state`；页面不内嵌任何业务数据。
+- 前后端分离：前端 `web/` 静态资源由 Go 内嵌，经 Nginx 在 `/restock/` 提供，只读调用同源 `/restock/api/state`；页面不内嵌任何业务数据。
 - 后端：Go 服务监听 127.0.0.1，Nginx 反代 `/restock/api/`。数据持久化 PostgreSQL 数据库 `pangu_restock`。
 - 数据交换：WorkBuddy 用 Ed25519 私钥签发 120 秒 Bearer JWT，按 `api/v1` 契约提交完整 JSON 截面与附件；服务器登记公钥，不写仓库、不写日志。
 - 数据模型：按日期和版本管理完整截面；同日修订需 `If-Match`；重复提交相同内容幂等。
@@ -54,8 +54,20 @@ AGENTS.md                 数据交付与协作约束
 
 完整定义见 [docs/05-rest-api.md](docs/05-rest-api.md) 与 [openapi.json](openapi.json)。
 
-## 当前状态
+## WorkBuddy 提交
 
-- 当前仅完成业务设计与接口契约；服务器、数据库、域名目录、证书和接口**尚未配置**，待 Codex 对齐并实现。
-- 本文档中的地址、路径、字段是约定的契约草案；**接口未上线前不得调用**。
-- 正式开发前先与 Codex 对齐 `docs/06-codex-backend.md` 与 OpenAPI；联调只用 `examples/` 的合成数据，禁止向生产接口写测试数据。
+先拉取 main。命令使用 Python 3.9+ 与 cryptography，默认签名私钥为 `~/.ssh/pangu-purchase-deploy`，可用 `RESTOCK_KEY` 指定私钥路径。客户端只通过 HTTPS 请求备货服务。以下示例中的路径、ID 与文件名均需替换为真实交付值，禁止将合成样例传到生产环境。
+
+```sh
+python3 ops/snapshots.py status
+python3 ops/snapshots.py validate /private/snapshot.json
+python3 ops/snapshots.py put /private/snapshot.json
+python3 ops/snapshots.py upload /private/2026-12-16-库存.xlsx --snapshot-id 5 --ref-type snapshot --ref-id 2026-12-16 --label 库存
+python3 ops/snapshots.py files --ref-type snapshot --ref-id 2026-12-16
+python3 ops/snapshots.py history --limit 10
+```
+
+- 相同数据重复提交返回 `unchanged`。同日内容修订前执行 `status --date YYYY-MM-DD`，核对后给 put 增加 `--if-match 当前ID`。冲突不自动覆盖。
+- 上传附件用 put 回执中的 id。客户端核对截面计数、附件大小与 SHA-256，单文件失败可重试。不同内容或标签的同名文件会返回 409。
+- 库存按主体、仓库、SKU 去重。重复库存行需有可区分先后的 RFC 3339 时间，保留最新一条。签名令牌仅用于备货交付，无法读取完整截面或下载附件。
+- 前端读取相对路径 `./api/state`，使用站点登录。版本号按日期从 1 递增，跨日更新以截面 id 判断。

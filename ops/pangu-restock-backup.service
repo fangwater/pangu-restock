@@ -1,0 +1,9 @@
+[Unit]
+Description=Check Pangu Restock database and attachment backup
+After=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/pangu-restock/backup
+UMask=0077
+TimeoutStartSec=30min

@@ -1,0 +1,55 @@
+#!/bin/bash
+# Each generation binds a consistent pg_dump to the immutable originals on disk.
+set -euo pipefail
+umask 077
+cd /tmp
+root=/var/backups/pangu-restock
+prev=$root/latest
+data=/var/lib/pangu-restock/uploads
+test -d "$data"
+install -d -m 0700 "$root/snapshots"
+exec 8>"$root/.lock"
+flock -w 60 8
+stage=$(mktemp -d "$root/.build.XXXXXXXX")
+trap 'find "$stage" -depth -delete' EXIT
+snap=$stage/snapshot
+mkdir -p "$snap/uploads"
+dump=pangu_restock.dump
+runuser -u pangu-restock -- pg_dump -Fc -d pangu_restock > "$snap/$dump"
+pg_restore --list "$snap/$dump" >/dev/null
+logical_digest() {
+    pg_restore -f - "$1" | sed -E '/^\\(un)?restrict [[:alnum:]]+$/d' | sha256sum
+}
+if [[ -f "$prev/$dump" ]]; then
+    current=$(logical_digest "$snap/$dump")
+    previous=$(logical_digest "$prev/$dump")
+    if [[ "$current" == "$previous" ]]; then
+        ln -f "$prev/$dump" "$snap/$dump"
+    fi
+fi
+opts=()
+if [[ -d "$prev/uploads" ]]; then opts+=(--link-dest="$prev/uploads"); fi
+rsync -rt --checksum --no-links --exclude='.partial-*' "${opts[@]}" "$data/" "$snap/uploads/"
+(
+ cd "$snap"
+ find . -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS
+ find uploads -type f -printf '%f  %p\n' > "$stage/originals"
+ if [[ -s "$stage/originals" ]]; then sha256sum --quiet -c "$stage/originals"; fi
+)
+if [[ ! -f "$prev/SHA256SUMS" ]] || ! cmp -s "$snap/SHA256SUMS" "$prev/SHA256SUMS" || ! (cd "$prev" && sha256sum --quiet -c SHA256SUMS); then
+    stamp=$(date -u +%Y%m%dT%H%M%S.%NZ)
+    mv -T "$snap" "$root/snapshots/$stamp"
+    ln -s "snapshots/$stamp" "$stage/latest"
+    mv -Tf "$stage/latest" "$prev"
+fi
+(cd "$prev" && sha256sum --quiet -c SHA256SUMS)
+date -u +%FT%TZ > "$root/local-checked"
+# Preserve at least two generations, and all changes from the last 30 days.
+mapfile -t stale < <(find "$root/snapshots" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -r | tail -n +3)
+for name in "${stale[@]}"; do
+    [[ "$name" =~ ^[0-9]{8}T[0-9]{6}\.[0-9]{9}Z$ ]] || continue
+    [[ "$root/snapshots/$name" != "$(readlink -f "$prev")" ]] || continue
+    if [[ -n $(find "$root/snapshots/$name" -maxdepth 0 -mtime +30 -print) ]]; then
+        find "$root/snapshots/$name" -depth -delete
+    fi
+done

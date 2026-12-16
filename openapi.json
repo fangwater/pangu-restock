@@ -2,13 +2,13 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Pangu Restock 截面与附件接口",
-    "version": "0.1.0",
-    "description": "备货系统完整数据截面与附件交付契约。截面按日期提交、同日修订需 If-Match；重复内容幂等。页面前端只读 GET /restock/api/state。当前为待 Codex 实现的契约草案。"
+    "version": "1.0.0",
+    "description": "备货业务日期截面与附件。相同内容可重复提交，同日修订使用 If-Match。页面只读访问需要站点登录。"
   },
   "servers": [
     {
       "url": "https://198.84.104.201/restock",
-      "description": "计划地址（待配置）"
+      "description": "us_dev"
     }
   ],
   "security": [
@@ -218,6 +218,14 @@
                   "$ref": "#/components/schemas/Summary"
                 }
               }
+            },
+            "headers": {
+              "ETag": {
+                "description": "带双引号的截面 ID",
+                "schema": {
+                  "type": "string"
+                }
+              }
             }
           },
           "201": {
@@ -226,6 +234,14 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Summary"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "带双引号的截面 ID",
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -656,7 +672,11 @@
     "/api/state": {
       "get": {
         "operationId": "getState",
-        "security": [],
+        "security": [
+          {
+            "Site": []
+          }
+        ],
         "summary": "页面只读数据（当前截面）",
         "responses": {
           "200": {
@@ -668,6 +688,12 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "需要站点登录"
+          },
+          "403": {
+            "description": "无备货访问权限"
           }
         }
       }
@@ -690,6 +716,9 @@
                   "properties": {
                     "status": {
                       "type": "string"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   }
                 }
@@ -707,6 +736,11 @@
         "scheme": "bearer",
         "bearerFormat": "JWT",
         "description": "EdDSA Ed25519 JWT，header alg=EdDSA typ=JWT；claims iss=workbuddy，aud=pangu-restock:snapshots，iat/exp 为 Unix 秒，exp-iat≤120。"
+      },
+      "Site": {
+        "type": "http",
+        "scheme": "basic",
+        "description": "站点登录及备货访问名单"
       }
     },
     "schemas": {

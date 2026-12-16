@@ -1,0 +1,19 @@
+[Unit]
+Description=Sync pangu-restock main source from GitHub
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=restock-git
+Group=restock-git
+WorkingDirectory=/srv/pangu-restock/releases
+ExecStart=/usr/local/libexec/pangu-restock/sync-main
+UMask=0077
+TimeoutStartSec=180
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/pangu-restock/releases

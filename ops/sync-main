@@ -1,0 +1,31 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+cd /srv/pangu-restock/releases
+exec 9>.sync.lock
+flock -n 9 || exit 0
+remote=https://github.com/fangwater/pangu-restock.git
+head=$(git ls-remote --heads "$remote" refs/heads/main)
+[[ -n "$head" ]] || { echo 'Waiting for first main commit'; exit 0; }
+rev=${head%%[[:space:]]*}
+[[ "$rev" =~ ^[0-9a-f]{40}$ ]]
+[[ "$(readlink current || true)" != "$rev" || ! -d "$rev" ]] || exit 0
+stage=$(mktemp -d ./.sync.XXXXXXXX)
+trap 'find "$stage" -depth -delete' EXIT
+if [[ ! -d "$rev" ]]; then
+    git clone -q --no-checkout --single-branch --depth 1 --branch main "$remote" "$stage/git"
+    test "$(git -C "$stage/git" rev-parse HEAD)" = "$rev"
+    mkdir "$stage/src"
+    git -C "$stage/git" archive "$rev" | tar -x --no-same-owner -C "$stage/src"
+    mv -T "$stage/src" "$rev"
+fi
+ln -s "$rev" "$stage/next"
+mv -Tf "$stage/next" current
+echo "main snapshot $rev"
+# Keep current and two previous snapshots.
+count=0
+while read -r stamp folder; do
+    [[ "$folder" =~ ^[0-9a-f]{40}$ && "$folder" != "$rev" ]] || continue
+    count=$((count+1))
+    if ((count>2)); then find "$folder" -depth -delete; fi
+done < <(find . -mindepth 1 -maxdepth 1 -type d -printf '%T@ %f\n' | sort -nr)
