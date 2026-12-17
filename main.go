@@ -108,7 +108,9 @@ func (s *server) routes() http.Handler {
 			api.ServeHTTP(w, r)
 			return
 		}
-		if !slices.Contains(s.admins, r.Header.Get("X-Restock-User")) {
+		user, role := r.Header.Get("X-Restock-User"), r.Header.Get("X-Pangu-Role")
+		admin := role == "admin" && slices.Contains(s.admins, user)
+		if user == "" || (!admin && role != "read" && role != "simulate") {
 			problem(w, 403, "无备货访问权限")
 			return
 		}
@@ -117,6 +119,9 @@ func (s *server) routes() http.Handler {
 			return
 		}
 		if r.URL.Path == "/api/state" {
+			if admin || role == "simulate" {
+				w.Header().Set("X-Restock-Simulate", "1")
+			}
 			s.state(w, r)
 			return
 		}

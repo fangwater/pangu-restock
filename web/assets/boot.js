@@ -268,6 +268,7 @@
     var url = "api/state" + (cacheBust ? "?t=" + Date.now() : "");
     return fetch(url, { cache: "no-store", credentials: "same-origin" }).then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
+      window.canSimulate = r.headers.get("X-Restock-Simulate") === "1";
       return r.json();
     }).then(function (st) {
       if (!st || !st.dataset) throw new Error("暂无数据截面");

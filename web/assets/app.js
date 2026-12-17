@@ -9,6 +9,7 @@
   }
   var E = window.PanguEngine, D = E.D;
   var GROUPS = E.GROUPS;
+  var canSimulate = location.protocol === "file:" || window.canSimulate === true;
   var TABS = ["overview", "detail", "sales", "shop", "plan", "data", "params"];
   var CAT_ORDER = ["植绒衣架", "防滑衣架", "夹子衣架", "塑料衣架", "烤盘", "脏衣篓", "搬家袋"];
 
@@ -581,7 +582,7 @@
     var logs = STATE.log.length ? STATE.log.map(function (l) { return '<tr><td class="muted">' + l.ts + "</td><td>" + esc(l.what) + '</td><td class="n">' + esc(l.a) + '</td><td class="n">' + esc(l.b) + "</td></tr>"; }).join("") : '<tr><td colspan="4" class="empty">暂无人工变更</td></tr>';
 
     $("#view").innerHTML = banners() +
-      '<div class="card"><div class="card-hd"><h2>参数中心</h2><span class="muted">改动即时生效并留痕</span><button class="btn ghost small" data-action="reset">恢复默认</button></div>' +
+      '<div class="card"><div class="card-hd"><h2>参数中心</h2><span class="muted">' + (canSimulate ? "试算仅在当前页面生效" : "只读") + '</span><button class="btn ghost small" data-action="reset">恢复默认</button></div>' +
       '<div class="tablewrap"><table class="grid"><thead><tr><th>参数</th><th class="n">当前值</th><th>默认</th></tr></thead><tbody>' + pf + "</tbody></table></div>" +
       '<p class="note">亚特兰大停发：承接权重为 0，其历史份额按「美东 : 休斯顿」比例转嫁（默认 0.6 : 0.4，建议和为 1）。</p></div>' +
       '<div class="card"><div class="card-hd"><h2>提前期四段（天）</h2></div>' +
@@ -621,7 +622,13 @@
     else if (STATE.tab === "shop") vShop();
     else if (STATE.tab === "plan") vPlan();
     else if (STATE.tab === "data") vData();
-    else vParams();
+    else {
+      vParams();
+      if (!canSimulate) {
+        document.querySelectorAll("#view [data-param], #view [data-lt], #view [data-ov]").forEach(function (el) { el.disabled = true; });
+        $('#view [data-action="reset"]').remove();
+      }
+    }
     if (keep && wraps.length) {
       var now = document.querySelectorAll("#view .tablewrap");
       for (var i = 0; i < now.length && i < wraps.length; i++) now[i].scrollTop = wraps[i];
@@ -654,7 +661,7 @@
     else if (a === "togglePack") { STATE.expand[v] = STATE.expand[v] !== true; render(); }
     else if (a === "detail") { STATE.sel = el.getAttribute("data-sku"); var g = el.getAttribute("data-group"); if (g) STATE.group = g; setTab("detail"); }
     else if (a === "export") exportCsv();
-    else if (a === "reset") { STATE.params = E.defaults(); toast("已恢复默认参数"); render(); }
+    else if (a === "reset" && canSimulate) { STATE.params = E.defaults(); toast("已恢复默认参数"); render(); }
   });
   listen(document, "input", function (e) {
     if (e.target.id === "q") {
@@ -664,7 +671,7 @@
   });
   listen(document, "change", function (e) {
     var t = e.target;
-    if (t.id === "skuSel") { return; }
+    if (!canSimulate || t.id === "skuSel") { return; }
     if (t.dataset.param) {
       var k = t.dataset.param, old = STATE.params[k], val = Number(t.value);
       if (isNaN(val)) return;

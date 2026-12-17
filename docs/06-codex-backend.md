@@ -2,7 +2,7 @@
 
 ## 生产环境
 
-- us_dev 的 `https://198.84.104.201/restock/` 由 Nginx 使用现有 HTTPS 证书代理到 `127.0.0.1:18132`。浏览器页面与 `api/state` 使用站点认证及备货访问名单。Nginx 覆盖客户端身份头。健康检查和 OpenAPI 可公开读取。
+- us_dev 的 `https://198.84.104.201/restock/` 由 Nginx 使用现有 HTTPS 证书代理到 `127.0.0.1:18132`。浏览器页面与 `api/state` 由[账户中心](https://198.84.104.201/accounts/)授权，支持只读和本页试算。试算不修改截面，管理员还需通过 RESTOCK_ADMINS 校验。代理配置依赖站点的认证子请求和 Bearer 令牌映射。Nginx 覆盖客户端身份头。健康检查和 OpenAPI 可公开读取。
 - `api/v1` 通过 Ed25519 Bearer JWT 交付，签发者为 workbuddy，受众为 `pangu-restock:snapshots`，有效期最长 120 秒。服务端只登记公钥。附件内容不提供下载。限制为单份截面或单附件 50 MiB，代理额外允许 1 MiB 表单开销。
 - PostgreSQL 独立库 `pangu_restock`，本机角色 `pangu-restock` 使用 peer 认证。应用的 `DATABASE_URL`、`RESTOCK_UPLOADS` 由服务单元指定，`RESTOCK_ADMINS` 和 `RESTOCK_WORKBUDDY_PUBLIC_KEY` 由仅 root 可读的 `/etc/pangu-restock/access.env` 提供。
 - 每次成功变更生成不可变的截面行，历史数据保留。当前指针和版本在同一事务内更新。版本按日期从 1 起算，按日期查询返回当日最后一版。历史列表包括同日修订，默认 30 条，范围 1 到 100。附件按业务对象、文件名去重，首次提交的截面关联保留。

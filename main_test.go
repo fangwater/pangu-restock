@@ -115,6 +115,7 @@ func TestBrowser(t *testing.T) {
 	routes := s.routes()
 	for path, status := range map[string]int{"/": 200, "/api/v1/openapi.json": 200, "/api/v1/files": 401, "/assets/data.js": 404, "/api/import": 404, "/examples/snapshot.example.json": 404} {
 		r := httptest.NewRequest("GET", path, nil)
+		r.Header.Set("X-Pangu-Role", "admin")
 		r.Header.Set("X-Restock-User", "test")
 		w := httptest.NewRecorder()
 		routes.ServeHTTP(w, r)
@@ -150,5 +151,31 @@ func TestBodyLimits(t *testing.T) {
 	new(server).importRequest(w, r)
 	if w.Code != 413 {
 		t.Fatal("snapshot body limit")
+	}
+}
+
+func TestAccountAccess(t *testing.T) {
+	routes := (&server{admins: []string{"owner"}}).routes()
+	for _, tc := range []struct {
+		user, role, method, path string
+		want                     int
+	}{
+		{"", "read", "GET", "/", 403},
+		{"employee", "", "GET", "/", 403},
+		{"employee", "admin", "GET", "/", 403},
+		{"employee", "read", "GET", "/", 200},
+		{"employee", "simulate", "GET", "/", 200},
+		{"owner", "admin", "GET", "/", 200},
+		{"employee", "read", "GET", "/api/v1/files", 401},
+		{"employee", "read", "PUT", "/api/state", 405},
+	} {
+		r := httptest.NewRequest(tc.method, tc.path, nil)
+		r.Header.Set("X-Restock-User", tc.user)
+		r.Header.Set("X-Pangu-Role", tc.role)
+		w := httptest.NewRecorder()
+		routes.ServeHTTP(w, r)
+		if w.Code != tc.want {
+			t.Errorf("%+v got %d", tc, w.Code)
+		}
 	}
 }
