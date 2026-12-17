@@ -1,0 +1,22 @@
+[Unit]
+Description=Restock read-only projection for HK
+After=postgresql.service network-online.target
+[Service]
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/xlwms-api-manager
+EnvironmentFile=/home/ubuntu/xlwms-api-manager/.env
+EnvironmentFile=/etc/pangu-restock-reader.env
+ExecStart=/usr/local/libexec/pangu-restock-reader
+Restart=on-failure
+RestartSec=10
+UMask=0077
+LimitCORE=0
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/ubuntu/xlwms-api-manager/.warehouse_credentials_key
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+[Install]
+WantedBy=multi-user.target

@@ -19,6 +19,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"xlwms-api-manager/internal/config"
 	"xlwms-api-manager/internal/credentials"
@@ -32,6 +33,11 @@ type reader struct {
 	allowed map[string]bool
 	public  ed25519.PublicKey
 	busy    chan struct{}
+	cache   map[string]cacheEntry
+}
+type cacheEntry struct {
+	until   time.Time
+	payload []byte
 }
 type request struct {
 	Kind      string
@@ -108,6 +114,32 @@ func pages(ctx context.Context, c api, path string, args row, key string) []row 
 	panic("page")
 }
 func details(ctx context.Context, c api, path, key string, ids []string) []row {
+	// Bound concurrency on the existing warehouse account.
+	var result []row
+	for len(ids) > 0 {
+		n := min(150, len(ids))
+		batch := make([][]row, (n+49)/50)
+		var wg sync.WaitGroup
+		for i := range batch {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				defer func() { _ = recover() }()
+				batch[i] = fetchBatch(ctx, c, path, key, ids[i*50:min(i*50+50, n)])
+			}()
+		}
+		wg.Wait()
+		for _, rows := range batch {
+			if len(rows) == 0 {
+				panic("detail")
+			}
+			result = append(result, rows...)
+		}
+		ids = ids[n:]
+	}
+	return result
+}
+func fetchBatch(ctx context.Context, c api, path, key string, ids []string) []row {
 	all := []row{}
 	for len(ids) > 0 {
 		n := min(len(ids), 50)
@@ -167,6 +199,10 @@ func project(ctx context.Context, c api, req request, scope string, hasInbound b
 	}
 	start := req.Day + " 00:00:00"
 	end := req.Day + " 23:59:59"
+	until := time.Now().In(time.FixedZone("CST", 8*3600)).Add(-10 * time.Second).Format(time.DateTime)
+	if end > until {
+		end = until
+	}
 	ids := []string{}
 	for _, r := range pages(ctx, c, xlwms.ParcelPagePath, row{"timeType": "outboundTime", "startTime": start, "endTime": end}, "outboundOrderNo") {
 		if fmt.Sprint(r["status"]) == "3" {
@@ -267,6 +303,13 @@ func (s *reader) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "busy", 409)
 		return
 	}
+	// Only cache completed calendar days. Today's orders must be collected anew.
+	closed := q.Kind == "outbound" && q.Day < now.In(time.FixedZone("CST", 8*3600)).Format(time.DateOnly)
+	if closed && s.cache[q.Day].until.After(now) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(s.cache[q.Day].payload)
+		return
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 4*time.Minute)
 	defer cancel()
 	out, e := s.collect(ctx, q)
@@ -276,7 +319,23 @@ func (s *reader) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(out)
+	payload, e := json.Marshal(out)
+	if e != nil {
+		http.Error(w, "encode", 500)
+		return
+	}
+	if closed {
+		if s.cache == nil {
+			s.cache = map[string]cacheEntry{}
+		}
+		for k, entry := range s.cache {
+			if entry.until.Before(now) {
+				delete(s.cache, k)
+			}
+		}
+		s.cache[q.Day] = cacheEntry{now.Add(4 * time.Hour), payload}
+	}
+	w.Write(payload)
 }
 func main() {
 	cfg, err := config.Load()
