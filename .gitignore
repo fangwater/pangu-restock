@@ -25,3 +25,5 @@ node_modules/
 __pycache__/
 .venv/
 /pangu-restock
+/pipeline/data/
+pipeline/config.json

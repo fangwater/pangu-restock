@@ -24,6 +24,14 @@ examples/
   snapshot.example.json   脱敏合成截面（仅用于联调与验收）
 openapi.json              OpenAPI 3.1 接口定义
 AGENTS.md                 数据交付与协作约束
+pipeline/                 数据流水线与计算规则
+  README.md               取数→数据集→截面→上传 流程、依赖、配置说明
+  rules.md                字段映射、时区归日、五档/公式/拼柜/核对/截面规则
+  requirements.txt        依赖说明
+  config.example.json     脱敏配置示例（不含真实业务数据）
+  lx_fetch.py             领星 OMS 只读取数
+  build_dataset.py        原始数据 → dataset.json
+  build_restock_snapshot.py  dataset.json → 交付截面 JSON
 ```
 
 ## 技术架构
@@ -53,6 +61,10 @@ AGENTS.md                 数据交付与协作约束
 | 页面只读 | `GET /api/state`、`GET /api/v1/openapi.json` |
 
 完整定义见 [docs/05-rest-api.md](docs/05-rest-api.md) 与 [openapi.json](openapi.json)。
+
+## 数据流水线
+
+备货项目的取数、数据转换和计算规则整理在 [pipeline/](pipeline/README.md)：`lx_fetch.py`（OMS 只读取数）→ `build_dataset.py`（清洗/映射/汇总）→ `build_restock_snapshot.py`（生成并自检 API 截面）→ `ops/snapshots.py`（validate/put 上传）。真实配置、凭证、原始数据、`dataset.json`、截面和 `data.js` 全部留在私有工作区，仓库只提交脚本、脱敏示例配置与规则文档。
 
 ## WorkBuddy 提交
 

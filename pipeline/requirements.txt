@@ -1,0 +1,3 @@
+# pipeline 脚本仅使用 Python 3.9+ 标准库（lx_fetch.py 另需系统 PATH 中有 curl）。
+# 上传截面/附件客户端 ops/snapshots.py 需要：
+cryptography>=41

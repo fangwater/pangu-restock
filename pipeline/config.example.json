@@ -1,0 +1,350 @@
+{
+  "base_dir": ".",
+  "today": "2026-12-16",
+  "module_name": "Pangu 备货系统",
+  "dataset_version": "v1.0",
+  "source_timezone": "Asia/Shanghai",
+  "fetch": {
+    "base_url": "https://api.xlwms.com",
+    "page_size": 50,
+    "max_pages": 400,
+    "data_dir": "data",
+    "inbound_account": "主体A",
+    "outbound_default_start": "2026-11-01 00:00:00",
+    "accounts": [
+      {
+        "name": "主体A",
+        "key_env": "LX_KEY_A",
+        "secret_env": "LX_SECRET_A",
+        "outbound_list_file": "outbound_list_a.json",
+        "outbound_detail_prefix": "outbound_detail_a"
+      },
+      {
+        "name": "主体B",
+        "key_env": "LX_KEY_B",
+        "secret_env": "LX_SECRET_B",
+        "outbound_list_file": "outbound_list_b.json",
+        "outbound_detail_prefix": "outbound_detail_b"
+      }
+    ]
+  },
+  "warehouses": {
+    "WH-EAST-A": {
+      "group": "美东",
+      "timezone": "America/New_York"
+    },
+    "WH-WEST-A": {
+      "group": "美西",
+      "timezone": "America/Los_Angeles"
+    },
+    "WH-HOU-A": {
+      "group": "休斯顿",
+      "timezone": "America/Chicago"
+    },
+    "WH-ATL-A": {
+      "group": "亚特兰大",
+      "timezone": "America/New_York"
+    }
+  },
+  "groups": [
+    {
+      "key": "美东",
+      "code": "WH-EAST-A",
+      "ports": "纽约",
+      "tz": "America/New_York"
+    },
+    {
+      "key": "美西",
+      "code": "WH-WEST-A",
+      "ports": "洛杉矶、长滩",
+      "tz": "America/Los_Angeles"
+    },
+    {
+      "key": "休斯顿",
+      "code": "WH-HOU-A",
+      "ports": "休斯顿",
+      "tz": "America/Chicago"
+    },
+    {
+      "key": "亚特兰大",
+      "code": "WH-ATL-A",
+      "ports": "萨凡纳",
+      "tz": "America/New_York"
+    }
+  ],
+  "lead_time": [
+    {
+      "group": "美东",
+      "prep": 10,
+      "sea": 25,
+      "port2pick": 4,
+      "pick2shelf": 6
+    },
+    {
+      "group": "美西",
+      "prep": 10,
+      "sea": 14,
+      "port2pick": 4,
+      "pick2shelf": 6
+    },
+    {
+      "group": "休斯顿",
+      "prep": 10,
+      "sea": 22,
+      "port2pick": 4,
+      "pick2shelf": 6
+    },
+    {
+      "group": "亚特兰大",
+      "prep": 10,
+      "sea": 24,
+      "port2pick": 4,
+      "pick2shelf": 8
+    }
+  ],
+  "defaults": {
+    "coverage": 30,
+    "pad": 15,
+    "demandWindow": 30,
+    "trendWindow": 7,
+    "anchorWindow": 7,
+    "shipBuffer": 3,
+    "containerVolume": 70,
+    "tolerancePct": 5,
+    "freeRent": 60,
+    "newProductDays": 60,
+    "trendCapPct": 30,
+    "minDailyForTrend": 1,
+    "soldOutValidDays": 3,
+    "projectionDays": 120,
+    "atlantaOff": 1,
+    "splitEast": 0.6,
+    "splitHouston": 0.4
+  },
+  "sku_rules": {
+    "family_pattern": "^(HD)(?:\\+(\\d+)H)?-(\\d+)(?:PCS|PC)-?(.*)$",
+    "families": {
+      "HD": {
+        "category": "衣架甲",
+        "fam": "HD"
+      }
+    },
+    "color_map": {
+      "Black": "黑色",
+      "Beige": "米色"
+    },
+    "empty_colors": [
+      "S",
+      "-",
+      ""
+    ],
+    "size_pattern": "-?(\\d+cm)$",
+    "size_flags": "i",
+    "hook_text": "带{n}个挂钩",
+    "hook_default": "未注明",
+    "name_hook_pattern": "\\+(\\d+)\\s*pcs\\s*Clasps",
+    "name_hook_clasp_word": "Clasp",
+    "unparsed": {
+      "fam": null,
+      "cat": "待核",
+      "pack": null,
+      "color": "",
+      "hook": "",
+      "size": ""
+    },
+    "box_map": {
+      "HD|50": "50个装衣架甲"
+    },
+    "box_found_basis": "采购规格表·内箱",
+    "box_missing_basis": "无匹配箱规"
+  },
+  "inbound_rules": {
+    "container_pattern": "\\b([A-Z]{4}\\d{7})\\b",
+    "vessel_pattern": "([A-Z][A-Z ]{3,}?)\\s*[/ ]\\s*(\\d{2,4}[A-Z]?\\d*E?)",
+    "port_eta_pattern": "预计到港\\s*(\\d{1,2})[.\\-月](\\d{1,2})",
+    "status_names": {
+      "1": "待到货",
+      "4": "已收货已上架",
+      "5": "已取消"
+    },
+    "pod_by_group": {
+      "美东": "纽约 NY",
+      "美西": "洛杉矶/长滩 LAX",
+      "休斯顿": "休斯顿 HOU",
+      "亚特兰大": "萨凡纳 SAV"
+    }
+  },
+  "inputs": {
+    "inventory": "data/inventory.json",
+    "inbound": "data/inbound.json",
+    "outbound_details": [
+      "data/outbound_detail_a.jsonl",
+      "data/outbound_detail_b.jsonl"
+    ],
+    "vessels_js": "data/vessels.js",
+    "vessels_global": "HEADWAY",
+    "purchases_json": "data/purchases.json",
+    "boxspec_json": "data/boxspec.json"
+  },
+  "vessels_rules": {
+    "shipped_src": "DS·已出账",
+    "pending_src": "DS·在途清单",
+    "pending_status": "在途未出账"
+  },
+  "sources": [
+    {
+      "name": "OMS 库存",
+      "api": "integratedInventory/pageOpen",
+      "scope": "示例主体，4 仓",
+      "at": "inventory.fetchedAt"
+    },
+    {
+      "name": "OMS 入库单",
+      "api": "inboundOrder/pageList + detail",
+      "scope": "{inbound_count} 单（含逐 SKU）",
+      "at": "inbound.fetchedAt"
+    },
+    {
+      "name": "OMS 出库单",
+      "api": "outboundOrder/pageList + detail",
+      "scope": "{outbound_orders} 单已出库，{outbound_from} ~ {outbound_to}",
+      "at": "today"
+    },
+    {
+      "name": "海运柜期",
+      "api": "HEADWAY 数据集",
+      "scope": "{vessel_count} 个柜",
+      "at": "vessels.built"
+    },
+    {
+      "name": "采购发运",
+      "api": "发运证据",
+      "scope": "{purchase_count} 条发运证据（柜 × 规格 × 套数）",
+      "at": "purchases.asOf"
+    },
+    {
+      "name": "采购箱规",
+      "api": "规格尺寸表",
+      "scope": "示例规格内箱尺寸/体积",
+      "at": "2026-12-01"
+    }
+  ],
+  "quality_rules": {
+    "no_box": {
+      "level": "中",
+      "item": "箱规未匹配",
+      "detail": "{no_box} 个 SKU 无内箱体积，拼柜只计有箱规的 SKU",
+      "handling": "不硬配；可在参数中心逐 SKU 补录"
+    },
+    "timezone": {
+      "level": "高",
+      "item": "出库归日时区",
+      "detail": "按仓所在时区归日，非北京时间",
+      "handling": "已换算，原始时间保留"
+    },
+    "warehouse_merge": {
+      "level": "中",
+      "item": "仓代码归并",
+      "detail": "示例：同仓组存在多个仓代码，按目的港归组",
+      "handling": "合并展示，仓代码明细保留"
+    },
+    "purchase_coverage": {
+      "level": "中",
+      "item": "采购证据覆盖",
+      "detail": "采购发运证据 {evidence} 条中仅 {purchases} 条含确认销售套数",
+      "handling": "柜级对比只作参考"
+    },
+    "inbound_history": {
+      "level": "中",
+      "item": "入库单历史",
+      "detail": "接口仅返回 {inbound} 单，更早历史不可回溯",
+      "handling": "在途从接入日起累积"
+    },
+    "missing_container": {
+      "level": "中",
+      "item": "入库单缺柜号",
+      "detail": "{count} 单待到货入库单未写柜号/提单号",
+      "handling": "按预计到仓日计算，标待核"
+    }
+  },
+  "outputs": {
+    "dataset": "data/dataset.json",
+    "data_js": "data/data.js"
+  },
+  "snapshot": {
+    "date": "2026-12-16",
+    "cutoff": "2026-12-12",
+    "output": "data/restock_snapshot_2026-12-16.json",
+    "tz_offset": "+08:00",
+    "category_order": [
+      "衣架甲",
+      "衣架乙"
+    ],
+    "category_ids": {
+      "衣架甲": "cat-a",
+      "衣架乙": "cat-b"
+    },
+    "warehouse_names": {
+      "WH-EAST-A": "美东仓",
+      "WH-WEST-A": "美西仓",
+      "WH-HOU-A": "休斯顿仓",
+      "WH-ATL-A": "亚特兰大仓"
+    },
+    "boxspec": "data/boxspec.json",
+    "box_source": "采购规格表·内箱",
+    "generator": "pangu-restock pipeline",
+    "rule_version": "1.0",
+    "source_codes": [
+      "oms.inventory",
+      "oms.inbound",
+      "oms.outbound",
+      "ds.vessels",
+      "purchase.shipments",
+      "purchase.boxspec"
+    ],
+    "stop_ship_groups": [
+      "亚特兰大"
+    ],
+    "transfer_policy": {
+      "stoppedGroups": [
+        "亚特兰大"
+      ],
+      "targets": [
+        {
+          "group": "美东",
+          "ratio": 0.6
+        },
+        {
+          "group": "休斯顿",
+          "ratio": 0.4
+        }
+      ]
+    },
+    "category_rules": [
+      {
+        "categoryId": "cat-a",
+        "match": {
+          "field": "sku",
+          "pattern": "^HD"
+        }
+      },
+      {
+        "categoryId": "cat-b",
+        "match": {
+          "field": "sku",
+          "pattern": "^HB"
+        }
+      }
+    ],
+    "color_en": {
+      "黑色": "Black",
+      "米色": "Beige"
+    },
+    "attributes": {
+      "packPattern": "(\\d+)(?:PCS|PC)",
+      "hookPattern": "带(\\d+)个挂钩|\\+(\\d+)H-",
+      "sizePattern": "(\\d+cm)"
+    },
+    "hook_count_pattern": "带(\\d+)个挂钩"
+  }
+}
