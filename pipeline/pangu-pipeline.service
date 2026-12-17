@@ -1,0 +1,20 @@
+[Unit]
+Description=HK restock snapshot publisher
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=pangu-pipeline
+Group=pangu-pipeline
+WorkingDirectory=/opt/pangu-pipeline
+ExecStart=/usr/bin/python3 -B worker.py --poll
+TimeoutStartSec=19min
+UMask=0077
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LimitCORE=0

@@ -157,10 +157,10 @@
   function kpi(label, val, sub, tone) { return '<div class="card kpiCard' + (tone ? " " + tone : "") + '"><div class="kpiLab">' + label + '</div><div class="kpiVal">' + val + '</div><div class="kpiSub">' + (sub || "") + "</div></div>"; }
 
   function banners() {
-    var s = D.summary, w = STATE.params;
-    return '<div class="banner info"><b>决策单元 = SKU（全仓合计）</b>：先看全美销量与总库存，再下钻分仓。任一仓都能发全美，直接按分仓算需求会放大偏差。' +
-      '亚特兰大仓<b>计划停发</b>，其历史出库按 <b>' + Math.round(w.splitEast * 100) + " : " + Math.round(w.splitHouston * 100) + '</b> 转嫁美东 / 休斯顿。' +
-      '<span class="muted">　数据：领星 OMS 库存/入库/出库（永立+永储，' + fmt(s.outboundOrders) + " 单已出库，" + s.outboundRange[0] + " ~ " + s.outboundRange[1] + "）＋ 海运 DS " + s.vessels + " 柜 ＋ 采购 " + s.purchaseEntries + " 条发运证据。</span></div>";
+    var s = D.summary;
+    return '<div class="banner info">库存与入库单 ' + esc(D.meta.builtAt) +
+      '　出库日期 ' + esc(s.outboundRange[0]) + ' 至 ' + esc(s.outboundRange[1]) +
+      '　海运 ' + s.vessels + ' 柜　采购发运证据 ' + s.purchaseEntries + ' 条</div>';
   }
   function renderTabBar() {
     $("#tabs").innerHTML = [["overview", "可售总览"], ["detail", "单 SKU 详情"], ["sales", "销量与预测"], ["shop", "店铺与平台"], ["plan", "备货建议"], ["data", "数据源与核对"], ["params", "映射与参数中心"]]
@@ -535,8 +535,8 @@
       '<div class="card"><div class="card-hd"><h2>数据源与抓取</h2><span class="muted">六路来源，全部只读</span></div>' +
       '<div class="tablewrap"><table class="grid"><thead><tr><th>来源</th><th>口径与范围</th><th>时间</th></tr></thead><tbody>' + src + "</tbody></table></div></div>" +
       '<div class="card"><div class="card-hd"><h2>四方交叉验证</h2></div><ul class="gaps">' +
-      "<li><b>库存接口 transportAmount 与入库单待到货逐项一致</b>：" + levels["一致"] + " 项完全相等，" + (levels["容差内"] || 0) + " 项在 ±" + STATE.params.tolerancePct + "% 内，合计 " + fmt(D.summary.stockTrans) + " 套。</li>" +
-      "<li><b>柜级差异不直接判超发</b>：采购证据 290 条中仅 163 条含「已确认销售套数」，入库单多于采购多为证据未覆盖。</li>" +
+      "<li><b>在途核对（部分收货按未收数量计入）</b>：" + levels["一致"] + " 项完全相等，" + (levels["容差内"] || 0) + " 项在 ±" + STATE.params.tolerancePct + "% 内，合计 " + fmt(D.summary.stockTrans) + " 套。</li>" +
+      "<li><b>柜级差异不直接判超发</b>：仅计入已确认销售套数的采购发运证据。</li>" +
       "<li><b>采购有柜、入库单无记录</b>：" + cc.orphans.length + " 柜（" + fmt(cc.orphans.reduce(function (a, b) { return a + b.qty; }, 0)) + " 套），可能是已下单未建入库单或历史已到仓，需人工确认。</li>" +
       "<li><b>状态冲突</b>：" + cc.containers.filter(function (x) { return x.conflict; }).length + " 个柜海运 ETA 与预计到仓相差 ≥3 天。</li></ul>" +
       '<p class="note">任何一方缺失都预警；±5% 容差内只记录不提示。</p></div>' +
