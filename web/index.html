@@ -1,23 +1,27 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>磐谷备货</title>
-<link rel="stylesheet" href="./assets/app.css">
-<script src="./assets/app.js" defer></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pangu 备货系统 · v1.3</title>
+<link rel="stylesheet" href="assets/styles.css">
 </head>
 <body>
-<header>
-  <div class="bar">
-    <div class="brand"><svg width="27" height="29" viewBox="0 0 30 32" fill="none" aria-hidden="true"><path d="M15 1 29 8 15 15 1 8Z" fill="#6cddc4"/><path d="M1 12 13 18V31L1 25Z" fill="#36b39e"/><path d="M17 18 29 12V25L17 31Z" fill="#adf2df"/></svg>磐谷备货</div>
-    <nav aria-label="备货"><a href="#/overview">全仓可售总览</a><a href="#/audit">数据源与核对</a><a href="#/config">映射与参数</a></nav>
-    <button id="refresh">刷新</button>
-  </div>
-</header>
-<main>
-  <div class="heading"><h1>全仓可售总览</h1><span id="version"></span></div>
-  <div id="content" aria-live="polite">读取中</div>
-</main>
+<div id="app">
+  <header class="top">
+    <div class="brandline">
+      <h1>Pangu 备货系统</h1>
+      <span class="ver">v1.3 · 2026-12-12 · 全仓优先 · 完整周趋势</span>
+      <div class="meta" id="hdrMeta"></div>
+    </div>
+    <nav class="tabs" id="tabs"></nav>
+  </header>
+  <main id="view"></main>
+  <footer>
+    <b>口径依据</b>：Pangu备货系统设计方案_v0.2.docx。 <b>数据</b>：领星 OMS（integratedInventory / inboundOrder / outboundOrder，永立 + 永储）· Pangu 海运模块 DS（柜期）· Pangu 采购模块（发运证据、箱规）。
+    出库按仓所在时区归日；需求只取已出库单；在途只取入库单待到货并逐 SKU 计数；缺数据不补零、不硬配。 生成脚本：<code>scripts/lx_fetch.py</code>、<code>scripts/build_dataset.py</code>。
+  </footer>
+</div>
+<script src="assets/boot.js"></script>
 </body>
 </html>
