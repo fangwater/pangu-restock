@@ -604,7 +604,9 @@
 
   function setTab(v) { STATE.tab = v; try { location.hash = v; } catch (e) { } render(false); }
   function render(keepScroll) {
-    var keepY = keepScroll === false ? 0 : (window.scrollY || 0);
+    var keep = keepScroll !== false;
+    var keepY = keep ? (window.scrollY || 0) : 0;
+    var wraps = keep ? Array.prototype.map.call(document.querySelectorAll("#view .tablewrap"), function (w) { return w.scrollTop; }) : [];
     renderTabBar();
     if (STATE.tab === "overview") vOverview();
     else if (STATE.tab === "detail") vDetail();
@@ -613,6 +615,10 @@
     else if (STATE.tab === "plan") vPlan();
     else if (STATE.tab === "data") vData();
     else vParams();
+    if (keep && wraps.length) {
+      var now = document.querySelectorAll("#view .tablewrap");
+      for (var i = 0; i < now.length && i < wraps.length; i++) now[i].scrollTop = wraps[i];
+    }
     window.scrollTo(0, keepY);
   }
 
@@ -637,8 +643,8 @@
       render();
     }
     else if (a === "dsku") { STATE.sel = v; render(); }
-    else if (a === "toggleCat") { STATE.expand[v] = STATE.expand[v] === false ? true : false; render(); }
-    else if (a === "togglePack") { STATE.expand[v] = STATE.expand[v] === false ? true : false; render(); }
+    else if (a === "toggleCat") { STATE.expand[v] = STATE.expand[v] !== true; render(); }
+    else if (a === "togglePack") { STATE.expand[v] = STATE.expand[v] !== true; render(); }
     else if (a === "detail") { STATE.sel = el.getAttribute("data-sku"); var g = el.getAttribute("data-group"); if (g) STATE.group = g; setTab("detail"); }
     else if (a === "export") exportCsv();
     else if (a === "reset") { STATE.params = E.defaults(); toast("已恢复默认参数"); render(); }

@@ -185,13 +185,15 @@ footer b { color: var(--ink-2); }
   .kv dd { text-align: left; }
 }
 
-/* 类目 / 装数 小计行 */
+/* 类目 / 装数 小计行：主类目明显着色，子类目降一档 */
 table.grid tr.grp { cursor: default; }
-table.grid tr.lvl1 { background: #f2f5f8; cursor: pointer; }
-table.grid tr.lvl1 td { font-weight: 600; border-top: 1px solid var(--line); }
-table.grid tr.lvl2 { background: #fafbfc; }
-table.grid tr.lvl2 td { color: var(--ink-2); font-size: 12.5px; }
-table.grid tr.grp:hover { background: #eef3f7; }
+table.grid tr.lvl1 { background: #d9e9f3; cursor: pointer; }
+table.grid tr.lvl1 td { font-weight: 600; border-top: 1px solid #bfd5e4; color: var(--ink); }
+table.grid tr.lvl1 td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+table.grid tr.lvl2 { background: #f3f7fa; }
+table.grid tr.lvl2 td { color: var(--ink-2); font-size: 12.5px; border-top: 1px dashed #dbe6ee; }
+table.grid tr.lvl1:hover { background: #cde2ef; }
+table.grid tr.lvl2:hover { background: #e9f1f7; }
 .caret { display: inline-block; width: 12px; color: var(--muted); font-size: 10px; }
 .indent { display: inline-block; width: 16px; }
 .alloc { margin-top: 10px; background: #fafbfc; border: 1px solid var(--line-2); border-radius: 8px; padding: 9px 11px; }
@@ -200,6 +202,6 @@ table.grid tr.grp:hover { background: #eef3f7; }
 .picker { gap: 8px 14px; }
 .picker .ctrl-line.wrap { flex-wrap: wrap; }
 .picker .chip { padding: 2px 9px; }
-table.grid tr.total { background: #eef2f6; }
-table.grid tr.total td { border-top: 2px solid var(--line); font-weight: 600; }
+table.grid tr.total { background: #e8eef4; }
+table.grid tr.total td { position: sticky; bottom: 0; z-index: 2; background: #e8eef4; border-top: 2px solid var(--accent); font-weight: 600; box-shadow: 0 -2px 4px rgba(20, 30, 45, .05); }
 table.grid tr.rowlink { cursor: pointer; }
