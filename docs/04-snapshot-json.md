@@ -86,7 +86,7 @@
 | `inboundNo` | string | 是 | 入库单号（主键） |
 | `warehouseCode` | string | 是 | 目标仓 |
 | `group` | string | 是 | 仓组 key；必须存在于 `config.groups` |
-| `status` | integer | 是 | `1` 待到货 / `4` 已上架 / `5` 已取消 |
+| `status` | integer | 是 | `1` 待到货 / `2` 部分收货（明细 received 必填，仅未收数量计在途） / `4` 已上架 / `5` 已取消 |
 | `transitState` | enum | 是 | `待定船` / `已定船待装柜` / `在途` / `已到港未收货` / `已上架` / `已取消`（生成端按 03 文档推导） |
 | `expectedDate` | string date | 否 | 预计到仓日（可空） |
 | `portEta` | string date | 否 | 预计到港日 |

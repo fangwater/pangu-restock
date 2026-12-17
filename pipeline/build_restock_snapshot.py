@@ -34,7 +34,7 @@ def resolve(base, value):
 
 def snap_date(d):
     """业务日期之前最近一个周六（早于 d）。"""
-    return (d - datetime.timedelta(days=d.weekday() + 1)).isoformat()
+    return (d - datetime.timedelta(days=(d.weekday() - 5) % 7 or 7)).isoformat()
 
 
 def iso_dt(s, tz="+08:00"):
@@ -311,6 +311,8 @@ def build(dataset, box_specs, box_by_name, platform_daily, issues, cfg, base):
             return "已取消", None
         if st == 4:
             return "已上架", "高"
+        if st == 2:
+            return "已到港未收货", "中"
         eta = o.get("portEta") or o.get("vesselEta") or ""
         etd = o.get("vesselEtd") or ""
         if eta and eta <= DATE:
@@ -492,7 +494,8 @@ def self_check(snap, cfg):
             if not isinstance(c["leadTime"][k], int):
                 errs.append(f"leadtime {c['key']} {k}")
     # 待收货合计可按配置期望值核对（可选）
-    pend = sum(o["qty"] for o in snap["inboundOrders"] if o["status"] == 1)
+    pend = sum(l["qty"] - (l["received"] if o["status"] == 2 else 0)
+               for o in snap["inboundOrders"] if o["status"] in (1, 2) for l in o["lines"])
     expect = S.get("expect_pending_qty")
     if expect is not None and pend != expect:
         errs.append(f"pending qty {pend} != {expect}")
@@ -500,7 +503,7 @@ def self_check(snap, cfg):
         raise SystemExit("自检失败: " + "; ".join(errs[:20]))
     return {
         "skus": len(snap["skus"]), "stock": len(snap["stock"]),
-        "inbound": len(snap["inboundOrders"]), "inboundPending": sum(o["status"] == 1 for o in snap["inboundOrders"]),
+        "inbound": len(snap["inboundOrders"]), "inboundPending": sum(o["status"] in (1, 2) for o in snap["inboundOrders"]),
         "outboundDaily": len(snap["outboundDaily"]), "outboundPlatformDaily": len(snap["outboundPlatformDaily"]),
         "vessels": len(snap["vessels"]), "purchases": len(snap["purchases"]),
         "boxSpecs": len(snap["boxSpecs"]), "issues": len(snap["issues"]), "quality": len(snap["quality"]),

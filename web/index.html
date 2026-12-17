@@ -22,8 +22,7 @@
   </header>
   <main id="view"></main>
   <footer>
-    <b>口径依据</b>：Pangu备货系统设计方案_v0.2.docx。 <b>数据</b>：领星 OMS（integratedInventory / inboundOrder / outboundOrder，永立 + 永储）· Pangu 海运模块 DS（柜期）· Pangu 采购模块（发运证据、箱规）。
-    出库按仓所在时区归日；需求只取已出库单；在途只取入库单待到货并逐 SKU 计数；缺数据不补零、不硬配。 生成脚本：<code>scripts/lx_fetch.py</code>、<code>scripts/build_dataset.py</code>。
+    出库按仓库当地日期汇总，仅含已出库单。部分收货的入库单按未收数量计入在途。
   </footer>
 </div>
 <script src="assets/boot.js"></script>

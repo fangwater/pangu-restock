@@ -206,6 +206,9 @@
         today: s.date,
         sources: sources
       },
+      categoryOrder: (cfg.categories || []).slice().sort(function(a,b) {
+        return (a.order || 0) - (b.order || 0);
+      }).map(function(c) { return c.name; }),
       groups: groupsLegacy,
       leadTime: leadTime,
       defaults: defaults,

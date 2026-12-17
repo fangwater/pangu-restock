@@ -16,7 +16,8 @@ import hashlib
 import hmac
 import json
 import os
-import subprocess
+import urllib.request
+import urllib.error
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -44,10 +45,18 @@ def compact(o):
     return json.dumps(o, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
 class Client:
     def __init__(self, cfg, base):
         self.f = cfg.get("fetch", {})
         self.base_url = self.f.get("base_url", "https://api.xlwms.com").rstrip("/")
+        if not self.base_url.startswith("https://"):
+            raise ValueError("OMS 取数仅支持 HTTPS")
+        self.opener = urllib.request.build_opener(NoRedirect)
         self.page_size = int(self.f.get("page_size", 50))
         self.max_pages = int(self.f.get("max_pages", 400))
         self.data_dir = resolve(base, self.f.get("data_dir", "data"))
@@ -76,20 +85,21 @@ class Client:
             rt = str(int(time.time()))
             ac = hmac.new(secret.encode(), (key + compact(data) + rt).encode(), hashlib.sha256).hexdigest()
             body = {"appKey": key, "reqTime": rt, "data": data}
-            p = subprocess.run(
-                ["curl", "-sS", "-m", str(timeout), "-X", "POST", f"{self.base_url}{path}?authcode={ac}",
-                 "-H", "Content-Type: application/json", "-H", "accept: application/json",
-                 "--data-binary", json.dumps(body, ensure_ascii=False)],
-                capture_output=True, text=True)
-            if p.returncode != 0:
-                last = {"code": -1, "msg": (p.stderr or "")[:300]}
+            req = urllib.request.Request(
+                f"{self.base_url}{path}?authcode={ac}", data=compact(body).encode(),
+                headers={"Content-Type":"application/json","Accept":"application/json"})
+            try:
+                with self.opener.open(req, timeout=timeout) as response:
+                    r = json.load(response)
+            except urllib.error.HTTPError as exc:
+                last = {"code": exc.code}
+                if exc.code not in (429,500,502,503):
+                    return last
                 time.sleep(3)
                 continue
-            try:
-                r = json.loads(p.stdout)
-            except Exception:
-                last = {"code": -2, "msg": p.stdout[:300]}
-                time.sleep(2)
+            except (OSError, ValueError):
+                last = {"code": -1}
+                time.sleep(3)
                 continue
             if str(r.get("code")) == "200":
                 return r
@@ -108,7 +118,7 @@ class Client:
                 data.update(extra)
             r = self.call(path, data, key, secret)
             if str(r.get("code")) != "200":
-                raise RuntimeError(f"{path} 失败 code={r.get('code')} msg={r.get('msg')}")
+                raise RuntimeError(f"{path} 失败 code={r.get('code')}")
             d = r.get("data") or {}
             recs = d.get("records") or []
             total = d.get("total")
@@ -117,6 +127,8 @@ class Client:
             if page >= pages or not recs:
                 break
             page += 1
+        if total is None or len(rows) != int(total):
+            raise RuntimeError("分页取数不完整")
         return rows, total
 
     # ---------- 库存 ----------
@@ -150,10 +162,11 @@ class Client:
         for i in range(0, len(rows), 50):
             nos = [x["inboundOrderNo"] for x in rows[i:i + 50]]
             r = self.call("/openapi/v1/inboundOrder/detail", {"inboundOrderNoList": nos}, k, s)
-            if str(r.get("code")) != "200":
-                print("detail fail", r.get("code"), r.get("msg"))
-                continue
-            details.extend(r.get("data") or [])
+            batch = r.get("data") or []
+            if (str(r.get("code")) != "200" or len(batch) != len(nos)
+                    or {x["inboundOrderNo"] for x in batch} != set(nos)):
+                raise RuntimeError("入库单明细不完整")
+            details.extend(batch)
         path = self.data_dir / "inbound.json"
         path.write_text(json.dumps(
             {"fetchedAt": time.strftime("%Y-%m-%d %H:%M:%S"), "total": total, "orders": details},
@@ -189,23 +202,26 @@ class Client:
                 return nos, None
             return nos, r.get("data") or []
 
-        with detail_path.open("w", encoding="utf-8") as f, ThreadPoolExecutor(max_workers=6) as ex:
+        partial = detail_path.with_suffix(".partial")
+        with partial.open("w", encoding="utf-8") as f, ThreadPoolExecutor(max_workers=3) as ex:
             futs = [ex.submit(work, b) for b in batches]
             for fu in as_completed(futs):
                 nos, data = fu.result()
-                if data is None:
-                    print("detail fail batch", nos[:1])
-                    continue
+                if (data is None or len(data) != len(nos)
+                        or {x["outboundOrderNo"] for x in data} != set(nos)):
+                    raise RuntimeError("出库单明细不完整")
                 with lock:
                     for d in data:
                         f.write(json.dumps(d, ensure_ascii=False) + "\n")
                     done[0] += len(nos)
                     if done[0] % 1000 < 50:
                         print("  detail", done[0])
+        partial.replace(detail_path)
         print("outbound detail orders", done[0])
 
 
 def main():
+    os.umask(0o077)
     ap = argparse.ArgumentParser(description="Pangu 备货模块 · 领星 OMS 取数（只读）")
     ap.add_argument("action", choices=["inventory", "inbound", "outbound"])
     ap.add_argument("--config", help="流水线配置文件（默认 config/pipeline.json 或 PANGU_PIPELINE_CONFIG）")

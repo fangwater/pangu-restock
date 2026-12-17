@@ -27,9 +27,17 @@ const base = 'https://restock.test/restock/';
     });
     await page.goto(base);
     await page.getByText('暂无数据截面').waitFor();
+    const partial = fixture.inboundOrders[0];
+    partial.status = 2;
+    partial.lines[0].received = 1;
     dataset = fixture;
     await page.reload();
     await page.waitForFunction(() => document.querySelectorAll('#tabs .tab').length === 7);
+    const remaining = await page.evaluate(order => {
+      const pos = window.PanguEngine.position({}, order.lines[0].sku, order.group);
+      return pos.batches.filter(b => b.no === order.inboundNo).reduce((n,b) => n+b.qty,0);
+    },partial);
+    assert.equal(remaining,partial.lines[0].qty-1);
     await page.getByRole('button',{name:'单 SKU 详情'}).click();
     await page.getByText('补货建议').waitFor();
     await page.getByRole('button',{name:'销量与预测'}).click();

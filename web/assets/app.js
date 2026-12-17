@@ -11,7 +11,9 @@
   var GROUPS = E.GROUPS;
   var canSimulate = location.protocol === "file:" || window.canSimulate === true;
   var TABS = ["overview", "detail", "sales", "shop", "plan", "data", "params"];
-  var CAT_ORDER = ["植绒衣架", "防滑衣架", "夹子衣架", "塑料衣架", "烤盘", "脏衣篓", "搬家袋"];
+  var CAT_ORDER = Array.from(new Set((D.categoryOrder || []).concat(
+    D.skus.map(function (x) { return x.cat; })
+  )));
 
   function topSku() {
     var m = {}, best = null, v = -1;
@@ -33,7 +35,7 @@
   function pct(n) { if (n === null || n === undefined) return "—"; return (Math.round(n * 1000) / 10) + "%"; }
   function md(iso) { return iso ? iso.slice(5).replace("-", "/") : "—"; }
   function chip(list, cur, action) {
-    return list.map(function (x) { return '<button class="chip' + (cur === x.value ? " on" : "") + '" data-action="' + action + '" data-value="' + x.value + '">' + x.label + "</button>"; }).join("");
+    return list.map(function (x) { return '<button class="chip' + (cur === x.value ? " on" : "") + '" data-action="' + action + '" data-value="' + esc(x.value) + '">' + esc(x.label) + "</button>"; }).join("");
   }
   function toast(msg, err) {
     var t = document.createElement("div"); t.className = "toast" + (err ? " err" : ""); t.textContent = msg;
@@ -185,7 +187,7 @@
 
     var ctrl = '<div class="ctrl">' +
       '<div class="ctrl-line"><span class="lab">层级</span>' + chip([{ value: "all", label: "全仓 SKU" }, { value: "group", label: "仓组 × SKU" }], STATE.level, "level") + "</div>" +
-      '<div class="ctrl-line"><span class="lab">类目</span>' + chip([{ value: "ALL", label: "全部" }].concat(CAT_ORDER.map(function (c) { return { value: c, label: c.replace("衣架", "") }; })), STATE.cat, "cat") + "</div>" +
+      '<div class="ctrl-line"><span class="lab">类目</span>' + chip([{ value: "ALL", label: "全部" }].concat(CAT_ORDER.map(function (c) { return { value: c, label: c }; })), STATE.cat, "cat") + "</div>" +
       (STATE.level === "group" ? '<div class="ctrl-line"><span class="lab">仓组</span>' + chip([{ value: "ALL", label: "全部" }].concat(GROUPS.map(function (g) { return { value: g, label: g }; })), STATE.group, "group") + "</div>" : "") +
       '<div class="ctrl-line grow"><input id="q" class="search" type="search" placeholder="搜索 SKU / 名称 / 颜色" value="' + esc(STATE.q) + '"></div>' +
       '<div class="ctrl-line"><span class="lab">排序</span>' + chip([{ value: "risk", label: "风险优先" }, { value: "stockout", label: "断货日" }, { value: "stock", label: "可售多" }], STATE.sort, "sort") + "</div></div>";
@@ -589,7 +591,7 @@
       '<div class="tablewrap"><table class="grid tight"><thead><tr><th>仓组</th><th class="n">备货等船</th><th class="n">开船到港</th><th class="n">到港到提柜</th><th class="n">提柜到上架</th><th class="n">合计</th></tr></thead><tbody>' + ltf + "</tbody></table></div></div>" +
       '<div class="card"><div class="card-hd"><h2>SKU 映射、箱规与承接权重</h2><span class="muted">解码自 OMS SKU；箱规挂采购尺寸表</span></div>' +
       '<div class="tablewrap tall"><table class="grid"><thead><tr><th>SKU</th><th>类目</th><th class="n">装数</th><th>颜色</th><th>挂钩</th><th>内箱</th><th>承接权重</th><th>生命周期</th><th class="n">手工全仓日均</th></tr></thead><tbody>' + mapf + "</tbody></table></div>" +
-      '<p class="note">权重来自该 SKU 近 30 天分仓出库，亚特兰大按停发处理；脏衣篓 65L/115L 无法从编码判定，箱规待核。</p></div>' +
+      '<p class="note">箱规缺失的 SKU 不计入体积。</p></div>' +
       '<div class="card"><div class="card-hd"><h2>变更留痕</h2><span class="muted">' + STATE.log.length + " 条</span></div>" +
       '<div class="tablewrap"><table class="grid tight"><thead><tr><th>时间</th><th>对象</th><th class="n">原值</th><th class="n">新值</th></tr></thead><tbody>' + logs + "</tbody></table></div></div>";
   }

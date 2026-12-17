@@ -3,6 +3,8 @@
 `备货系统` 现有的取数、数据集构建、截面上传和页面计算规则整理在这里。  
 **仓库只放代码、脱敏配置示例和文档**；真实配置、OMS 凭证、原始数据、`dataset.json`、快照、`data.js` 一律留在私有工作区，不进 Git。
 
+线上自动更新的运行方式见 [服务端同步](server.md)。以下文件流程仅用于独立工作区。
+
 ## 目录
 
 ```
@@ -21,7 +23,7 @@ pipeline/
 ## 依赖
 
 - Python ≥ 3.9（仅标准库；`zoneinfo` 需系统时区数据）
-- `curl`（`lx_fetch.py` 发 HTTPS 请求）
+- `lx_fetch.py` 通过 Python 标准库发起 HTTPS 请求。
 - 上传截面/附件：`cryptography`（仅 `ops/snapshots.py` 需要，见 `requirements.txt`）
 - 可选：`node` + `jsdom` 仅用于本地页面/适配器测试
 

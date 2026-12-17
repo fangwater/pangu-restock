@@ -301,7 +301,7 @@ def main():
     quality = []
     qrules = cfg.get("quality_rules", {})
     no_box = [x["sku"] for x in skus if not x["box"]["innerVolumeM3"]]
-    no_c = [x for x in inbound if not x["container"] and x["status"] == 1]
+    no_c = [x for x in inbound if not x["container"] and x["status"] in (1, 2)]
     qfields = {"no_box": len(no_box), "evidence": len(ev["entries"]), "purchases": len(purchases),
                "inbound": len(inbound), "count": len(no_c), "skus": len(skus), "rows": len(inv_rows)}
 
@@ -324,7 +324,7 @@ def main():
     # ---------- 汇总 ----------
     summary = {
         "skuCount": len(skus), "inventoryRows": len(inv_rows),
-        "inboundOrders": len(inbound), "inboundPending": sum(1 for x in inbound if x["status"] == 1),
+        "inboundOrders": len(inbound), "inboundPending": sum(1 for x in inbound if x["status"] in (1, 2)),
         "inboundShelved": sum(1 for x in inbound if x["status"] == 4),
         "vessels": len(vessels), "purchaseEntries": len(purchases),
         "outboundOrders": n_orders, "outboundRows": sum(daily.values()),
@@ -332,7 +332,8 @@ def main():
         "stockAvail": sum((v or {}).get("avail", 0) for x in skus for v in x["stock"].values()),
         "stockLock": sum((v or {}).get("lock", 0) for x in skus for v in x["stock"].values()),
         "stockTrans": sum((v or {}).get("trans", 0) for x in skus for v in x["stock"].values()),
-        "inboundQty": sum(x["qty"] for x in inbound if x["status"] == 1),
+        "inboundQty": sum(l["qty"] - (l["received"] if x["status"] == 2 else 0)
+                          for x in inbound if x["status"] in (1, 2) for l in x["lines"]),
     }
 
     src_fields = {
