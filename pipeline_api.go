@@ -21,8 +21,7 @@ CREATE TABLE IF NOT EXISTS restock_refresh (
  state text not null default 'idle',
  reason text not null default '',
  updated timestamptz not null default now(),
- base_id bigint,
- last_daily date
+ base_id bigint
 );
 INSERT INTO restock_refresh(id) VALUES(1) ON CONFLICT DO NOTHING;`
 
@@ -67,15 +66,14 @@ func (s *server) refresh(w http.ResponseWriter, r *http.Request, admin bool) {
 // A worker lost mid-request may be replaced after the lease expires.
 func (s *server) claim(w http.ResponseWriter, r *http.Request) {
 	var seq, base int64
-	// Schedule once after 17:00 Shanghai time (all US warehouse days have closed).
+	// A completed or failed attempt consumes the current Shanghai hour.
+	// An admin can still request a retry. Keep the lease for interrupted jobs.
 	err := s.db.QueryRowContext(r.Context(), `
- WITH clock AS (SELECT now() AT TIME ZONE 'Asia/Shanghai' AS localtime_cn)
  UPDATE restock_refresh j SET seq=seq+CASE WHEN state='queued' THEN 0 ELSE 1 END,
- state='running',updated=now(),base_id=st.current_id,reason='',
- last_daily=CASE WHEN localtime_cn::time>='17:00' THEN localtime_cn::date ELSE last_daily END
- FROM restock_state st,clock WHERE j.id=1 AND st.id=1 AND st.current_id IS NOT NULL AND
+ state='running',updated=now(),base_id=st.current_id,reason=''
+ FROM restock_state st WHERE j.id=1 AND st.id=1 AND st.current_id IS NOT NULL AND
  (state='queued' OR (state='running' AND updated<now()-interval '20 minutes') OR
- (state<>'running' AND localtime_cn::time>='17:00' AND last_daily IS DISTINCT FROM localtime_cn::date))
+ (state IN ('idle','done','failed') AND updated<date_trunc('hour',now(),'Asia/Shanghai')))
  RETURNING seq,base_id`).Scan(&seq, &base)
 	if errors.Is(err, sql.ErrNoRows) {
 		w.WriteHeader(204)

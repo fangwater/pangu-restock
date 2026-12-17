@@ -60,4 +60,29 @@ func TestRefreshWorkflow(t *testing.T) {
 	if !bytes.Contains([]byte(do("GET", "refresh", "admin", nil, 200)), []byte(`"done"`)) {
 		t.Fatal("job not completed")
 	}
+	// A manual completion in this hour satisfies the scheduled run.
+	do("POST", "v1/pipeline/claim", hk, nil, 204)
+	age := func(expr string) {
+		t.Helper()
+		if _, err := db.Exec("UPDATE restock_refresh SET updated=" + expr); err != nil {
+			t.Fatal(err)
+		}
+	}
+	age("date_trunc('hour',now(),'Asia/Shanghai')-interval '1 second'")
+	do("POST", "v1/pipeline/claim", hk, nil, 200)
+	do("POST", "v1/pipeline/claim", hk, nil, 204)
+	age("now()-interval '21 minutes'")
+	do("POST", "v1/pipeline/claim", hk, nil, 200)
+	if _, err := db.Exec("UPDATE restock_refresh SET state='failed',updated=now()"); err != nil {
+		t.Fatal(err)
+	}
+	do("POST", "v1/pipeline/claim", hk, nil, 204)
+	do("POST", "refresh", "admin", nil, 200)
+	do("POST", "v1/pipeline/claim", hk, nil, 200)
+	do("POST", "v1/pipeline/claim", hk, nil, 204)
+	if _, err := db.Exec("UPDATE restock_refresh SET state='failed',updated=now()-interval '1 day'"); err != nil {
+		t.Fatal(err)
+	}
+	do("POST", "v1/pipeline/claim", hk, nil, 200)
+	do("POST", "v1/pipeline/claim", hk, nil, 204)
 }
