@@ -5,7 +5,7 @@
 - 仓库：https://github.com/fangwater/pangu-restock （主分支 `main`）
 - 访问地址：https://198.84.104.201/restock/
 - 数据库：PostgreSQL `pangu_restock`
-- 服务提供完整截面与附件接口、只读库存总览、SKU 分仓和待到货明细、来源与质量清单、提前期和参数。销量预测、拼柜和完整核对等完整页面仍按设计文档由 WorkBuddy 实现。
+- 前端 `web/` 为本地备货系统页面（可售总览、单 SKU 详情、销量与预测、店铺与平台、备货建议、数据源与核对、映射与参数中心），通过 `assets/boot.js` 读取同源 `api/state` 截面并转为页面数据；不在仓库内嵌任何业务数据。
 - [线上 OpenAPI](https://198.84.104.201/restock/api/v1/openapi.json) · [交付客户端](ops/snapshots.py) · [部署与验收](docs/06-codex-backend.md)
 
 ## 目录
@@ -28,7 +28,7 @@ AGENTS.md                 数据交付与协作约束
 
 ## 技术架构
 
-- 前后端分离：前端 `web/` 静态资源由 Go 内嵌，经 Nginx 在 `/restock/` 提供，只读调用同源 `/restock/api/state`；页面不内嵌任何业务数据。
+- 前后端分离：前端 `web/` 静态资源由 Go 内嵌，经 Nginx 在 `/restock/` 提供，只读调用同源 `/restock/api/state`；页面不内嵌任何业务数据。本地页面改动由私有工作区同步至 `web/` 后推送 `main`，服务器自动同步部署；业务数据只通过 REST 截面/附件接口上传。
 - 后端：Go 服务监听 127.0.0.1，Nginx 反代 `/restock/api/`。数据持久化 PostgreSQL 数据库 `pangu_restock`。
 - 数据交换：WorkBuddy 用 Ed25519 私钥签发 120 秒 Bearer JWT，按 `api/v1` 契约提交完整 JSON 截面与附件；服务器登记公钥，不写仓库、不写日志。
 - 数据模型：按日期和版本管理完整截面；同日修订需 `If-Match`；重复提交相同内容幂等。
