@@ -34,6 +34,12 @@ body {
 .brandline h1 { font-size: 19px; margin: 0; letter-spacing: .2px; }
 .brandline .ver { color: var(--muted); font-size: 12px; }
 .brandline .meta { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+.brandline .hdr-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.update-status { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.update-status.updating { color: var(--accent); }
+.update-status.done { color: var(--ok); }
+.update-status.err { color: var(--danger); }
+#updateBtn[disabled] { opacity: .6; cursor: progress; }
 .pill { font-size: 11.5px; color: var(--ink-2); background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
 .pill.warn { color: var(--warn); background: var(--warn-bg); border-color: #f0dcc0; }
 .tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }

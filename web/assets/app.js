@@ -1,5 +1,12 @@
 /* Pangu 备货系统 v1.1 — 全仓优先，分仓下钻 */
 (function () {
+  if (window.__panguAppAbort) { try { window.__panguAppAbort.abort(); } catch (e) { } }
+  var AC = (typeof AbortController !== "undefined") ? new AbortController() : null;
+  if (AC) window.__panguAppAbort = AC;
+  function listen(target, type, fn) {
+    if (AC) target.addEventListener(type, fn, { signal: AC.signal });
+    else target.addEventListener(type, fn);
+  }
   var E = window.PanguEngine, D = E.D;
   var GROUPS = E.GROUPS;
   var TABS = ["overview", "detail", "sales", "shop", "plan", "data", "params"];
@@ -622,7 +629,7 @@
     window.scrollTo(0, keepY);
   }
 
-  document.addEventListener("click", function (e) {
+  listen(document, "click", function (e) {
     var el = e.target.closest("[data-action]");
     if (!el) return;
     var a = el.getAttribute("data-action"), v = el.getAttribute("data-value");
@@ -649,13 +656,13 @@
     else if (a === "export") exportCsv();
     else if (a === "reset") { STATE.params = E.defaults(); toast("已恢复默认参数"); render(); }
   });
-  document.addEventListener("input", function (e) {
+  listen(document, "input", function (e) {
     if (e.target.id === "q") {
       STATE.q = e.target.value; var v = e.target.value; render();
       var q = $("#q"); if (q) { q.focus(); q.setSelectionRange(v.length, v.length); }
     }
   });
-  document.addEventListener("change", function (e) {
+  listen(document, "change", function (e) {
     var t = e.target;
     if (t.id === "skuSel") { return; }
     if (t.dataset.param) {
@@ -685,7 +692,7 @@
 
   var h0 = String(location.hash || "").replace("#", "");
   if (TABS.indexOf(h0) >= 0) STATE.tab = h0;
-  window.addEventListener("hashchange", function () {
+  listen(window, "hashchange", function () {
     var h = String(location.hash || "").replace("#", "");
     if (TABS.indexOf(h) >= 0 && h !== STATE.tab) { STATE.tab = h; render(false); }
   });

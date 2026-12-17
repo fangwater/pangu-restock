@@ -229,6 +229,9 @@
     return legacy;
   }
 
+  var MODE = (typeof location !== "undefined" && location.protocol === "file:") ? "local" : "online";
+  var updating = false;
+
   function loadScript(src, onload, onerror) {
     var el = document.createElement("script");
     el.src = src;
@@ -236,37 +239,79 @@
     el.onerror = onerror || function () {};
     document.head.appendChild(el);
   }
-  function startApp() {
-    loadScript("assets/engine.js", function () { loadScript("assets/app.js"); });
+  function startApp(done, bust) {
+    var q = bust ? "?t=" + Date.now() : "";
+    loadScript("assets/engine.js" + q, function () {
+      loadScript("assets/app.js" + q, function () { if (typeof done === "function") done(); });
+    });
   }
+  function formatError(err) { return err && err.message ? err.message : String(err); }
   function showError(msg) {
     var view = document.getElementById("view");
     if (view) view.innerHTML = '<div class="card"><div class="card-hd"><h2>数据读取失败</h2></div><p class="note">' +
       String(msg || "").replace(/[&<>"]/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]; }) + "</p></div>";
   }
-  function loadLocalData() {
-    loadScript("assets/data.js", function () {
-      if (window.PANGU_DATA) startApp();
-      else showError("本地 data.js 无数据");
-    }, function () { showError("未找到 assets/data.js"); });
+  function setStatus(text, cls) {
+    var el = document.getElementById("updateStatus");
+    if (!el) return;
+    el.className = "update-status" + (cls ? " " + cls : "");
+    el.textContent = text || "";
   }
-  function loadOnline() {
-    if (typeof fetch !== "function") { showError("浏览器不支持 fetch"); return; }
-    fetch("api/state", { cache: "no-store", credentials: "same-origin" }).then(function (r) {
+  function setBusy(on) {
+    var b = document.getElementById("updateBtn");
+    if (!b) return;
+    b.disabled = !!on;
+    b.textContent = on ? "更新中…" : "更新数据";
+  }
+  function fetchOnlineState(cacheBust) {
+    if (typeof fetch !== "function") return Promise.reject(new Error("浏览器不支持 fetch"));
+    var url = "api/state" + (cacheBust ? "?t=" + Date.now() : "");
+    return fetch(url, { cache: "no-store", credentials: "same-origin" }).then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
     }).then(function (st) {
       if (!st || !st.dataset) throw new Error("暂无数据截面");
       window.PANGU_DATA = fromState(st.dataset);
-      startApp();
-    }).catch(function (err) { showError(err && err.message ? err.message : String(err)); });
+      return st;
+    });
+  }
+  function fetchLocalDataState(cacheBust) {
+    return new Promise(function (resolve, reject) {
+      loadScript("assets/data.js" + (cacheBust ? "?t=" + Date.now() : ""), function () {
+        if (window.PANGU_DATA) resolve();
+        else reject(new Error("本地 data.js 无数据"));
+      }, function () { reject(new Error("未找到 assets/data.js")); });
+    });
+  }
+  function loadInitial() {
+    if (window.PANGU_DATA) { startApp(); return; }
+    var p = MODE === "local" ? fetchLocalDataState(false) : fetchOnlineState(false);
+    p.then(function () { startApp(); }).catch(function (e) { showError(formatError(e)); });
+  }
+  function refresh() {
+    if (updating) return;
+    updating = true;
+    setBusy(true);
+    setStatus("数据更新中…", "updating");
+    var fetchFn = MODE === "local" ? fetchLocalDataState : fetchOnlineState;
+    fetchFn(true).then(function () {
+      startApp(function () {
+        updating = false;
+        setBusy(false);
+        setStatus("更新完成", "done");
+      }, true);
+    }).catch(function (err) {
+      updating = false;
+      setBusy(false);
+      setStatus("更新失败：" + formatError(err), "err");
+    });
   }
   function boot() {
-    if (window.PANGU_DATA) { startApp(); return; }
-    if (location.protocol === "file:") { loadLocalData(); return; }
-    loadOnline();
+    var btn = document.getElementById("updateBtn");
+    if (btn) btn.addEventListener("click", refresh);
+    loadInitial();
   }
 
-  window.PanguBoot = { fromState: fromState };
+  window.PanguBoot = { fromState: fromState, refresh: refresh };
   if (typeof document !== "undefined" && document.getElementById("view")) boot();
 })();
