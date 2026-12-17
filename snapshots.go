@@ -185,9 +185,31 @@ func (s *server) importRequest(w http.ResponseWriter, r *http.Request) {
 		output(w, receipt)
 		return
 	}
+	actor := "workbuddy"
+	if r.Header.Get("X-Publisher") == "hk-restock" {
+		actor = "hk-restock"
+		seq, e := strconv.ParseInt(r.Header.Get("X-Refresh-Id"), 10, 64)
+		if e != nil || r.Header.Get("X-Base-Id") != strconv.FormatInt(current, 10) {
+			problem(w, 412, "任务版本冲突")
+			return
+		}
+		res, e := tx.ExecContext(ctx, `UPDATE restock_refresh SET state='done',reason='',updated=now() WHERE state='running' AND seq=$1 AND base_id=$2 AND updated>=now()-interval '20 minutes'`, seq, current)
+		if e != nil {
+			failure(w, e)
+			return
+		}
+		if n, _ := res.RowsAffected(); n != 1 {
+			problem(w, 412, "任务已失效")
+			return
+		}
+	}
 	if snap.hash == hash {
 		result, err := readSummary(tx.QueryRowContext(ctx, summarySQL+"WHERE d.id=$1", current))
 		if err != nil {
+			failure(w, err)
+			return
+		}
+		if err = tx.Commit(); err != nil {
 			failure(w, err)
 			return
 		}
@@ -210,8 +232,8 @@ func (s *server) importRequest(w http.ResponseWriter, r *http.Request) {
 		version = 0
 	}
 	counts, _ := json.Marshal(snap.counts)
-	result, err := readSummary(tx.QueryRowContext(ctx, `INSERT INTO restock_snapshots(date,version,sha256,payload,counts)
- VALUES($1,$2,$3,$4::jsonb,$5::jsonb) RETURNING id,version,date::text,sha256,counts,created_at`, snap.date, version+1, snap.hash, string(snap.data), string(counts)))
+	result, err := readSummary(tx.QueryRowContext(ctx, `INSERT INTO restock_snapshots(date,version,sha256,payload,counts,created_by)
+ VALUES($1,$2,$3,$4::jsonb,$5::jsonb,$6) RETURNING id,version,date::text,sha256,counts,created_at`, snap.date, version+1, snap.hash, string(snap.data), string(counts), actor))
 	if err != nil {
 		failure(w, err)
 		return

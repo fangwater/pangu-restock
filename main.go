@@ -58,7 +58,7 @@ func main() {
 	if err = os.MkdirAll(app.dir, 0700); err != nil {
 		log.Fatal(err)
 	}
-	if _, err = db.ExecContext(ctx, schema); err != nil {
+	if _, err = db.ExecContext(ctx, schema+jobSchema); err != nil {
 		log.Fatal(err)
 	}
 	addr := os.Getenv("RESTOCK_ADDR")
@@ -114,11 +114,18 @@ func (s *server) routes() http.Handler {
 			problem(w, 403, "无备货访问权限")
 			return
 		}
+		if r.URL.Path == "/api/refresh" {
+			s.refresh(w, r, admin)
+			return
+		}
 		if r.Method != "GET" && r.Method != "HEAD" {
 			problem(w, 405, "仅支持读取")
 			return
 		}
 		if r.URL.Path == "/api/state" {
+			if admin && len(workerKey()) > 0 {
+				w.Header().Set("X-Restock-Refresh", "1")
+			}
 			if admin || role == "simulate" {
 				w.Header().Set("X-Restock-Simulate", "1")
 			}

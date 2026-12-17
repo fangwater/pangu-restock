@@ -19,6 +19,10 @@ func problem(w http.ResponseWriter, code int, msg string) {
 // Only the pre-registered client may issue a 2-minute bearer token. No key URL
 // or algorithm is selected by an incoming token.
 func verifyClient(header string, key ed25519.PublicKey, now int64) bool {
+	return verifyIssuer(header, key, now, "workbuddy")
+}
+
+func verifyIssuer(header string, key ed25519.PublicKey, now int64, issuer string) bool {
 	if len(key) != ed25519.PublicKeySize || len(header) > 2048 || !strings.HasPrefix(header, "Bearer ") {
 		return false
 	}
@@ -41,10 +45,19 @@ func verifyClient(header string, key ed25519.PublicKey, now int64) bool {
 	if e1 != nil || e2 != nil || json.Unmarshal(h, &meta) != nil || json.Unmarshal(b, &claims) != nil {
 		return false
 	}
-	return meta.Alg == "EdDSA" && meta.Typ == "JWT" && claims.Iss == "workbuddy" && claims.Aud == "pangu-restock:snapshots" && claims.Iat > now-120 && claims.Iat <= now+15 && claims.Exp > now && claims.Exp > claims.Iat && claims.Exp-claims.Iat <= 120
+	return meta.Alg == "EdDSA" && meta.Typ == "JWT" && claims.Iss == issuer && claims.Aud == "pangu-restock:snapshots" && claims.Iat > now-120 && claims.Iat <= now+15 && claims.Exp > now && claims.Exp > claims.Iat && claims.Exp-claims.Iat <= 120
 }
 
 func (s *server) apiRoutes() http.Handler {
+	worker := http.NewServeMux()
+	worker.HandleFunc("GET /api/v1/pipeline/base", s.state)
+	worker.HandleFunc("GET /api/v1/pipeline/vessels", s.vessels)
+	worker.HandleFunc("GET /api/v1/pipeline/containers", s.purchaseIndex)
+	worker.HandleFunc("POST /api/v1/pipeline/claim", s.claim)
+	worker.HandleFunc("POST /api/v1/pipeline/fail", s.failJob)
+	worker.HandleFunc("GET /api/v1/snapshots/{date}", s.importStatus)
+	worker.HandleFunc("POST /api/v1/snapshots/validate", s.importRequest)
+	worker.HandleFunc("PUT /api/v1/snapshots/{date}", s.importRequest)
 	m := http.NewServeMux()
 	m.HandleFunc("GET /api/v1/files", s.fileList)
 	m.HandleFunc("GET /api/v1/snapshots", s.history)
@@ -62,12 +75,17 @@ func (s *server) apiRoutes() http.Handler {
 			w.Write(body)
 			return
 		}
-		if !verifyClient(r.Header.Get("Authorization"), s.clientKey, time.Now().Unix()) {
+		router := m
+		r.Header.Del("X-Publisher")
+		if verifyIssuer(r.Header.Get("Authorization"), workerKey(), time.Now().Unix(), "hk-restock") {
+			router = worker
+			r.Header.Set("X-Publisher", "hk-restock")
+		} else if !verifyClient(r.Header.Get("Authorization"), s.clientKey, time.Now().Unix()) {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="restock-snapshots"`)
 			problem(w, 401, "授权无效或已过期")
 			return
 		}
-		if _, pattern := m.Handler(r); pattern == "" {
+		if _, pattern := router.Handler(r); pattern == "" {
 			problem(w, 404, "接口不存在")
 			return
 		}
@@ -79,6 +97,6 @@ func (s *server) apiRoutes() http.Handler {
 				return
 			}
 		}
-		m.ServeHTTP(w, r)
+		router.ServeHTTP(w, r)
 	})
 }

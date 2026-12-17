@@ -196,7 +196,8 @@ func (errs *errorsList) references(doc object) int {
 		if w := wh[str(r, "warehouseCode")]; w != nil && w["group"] != r["group"] {
 			errs.add(p+".group", "目标仓与仓组不一致")
 		}
-		if status, _ := r["status"].(json.Number).Float64(); status == 1 {
+		status, _ := r["status"].(json.Number).Float64()
+		if status == 1 || status == 2 {
 			pending++
 		}
 		total := new(big.Rat)
@@ -204,6 +205,13 @@ func (errs *errorsList) references(doc object) int {
 			l := line.(object)
 			errs.ref(l, rowPath(p+".lines", j), "sku", skus)
 			q, _ := new(big.Rat).SetString(l["qty"].(json.Number).String())
+			if status == 2 {
+				n, ok := l["received"].(json.Number)
+				received, valid := new(big.Rat).SetString(n.String())
+				if !ok || !valid || received.Sign() < 0 || received.Cmp(q) > 0 {
+					errs.add(rowPath(p+".lines", j)+".received", "收货数量缺失或超过计划数量")
+				}
+			}
 			total.Add(total, q)
 		}
 		qty, _ := new(big.Rat).SetString(r["qty"].(json.Number).String())

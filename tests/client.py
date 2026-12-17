@@ -57,7 +57,7 @@ def http(method, path, code, data=None, media="application/json", **headers):
 
 
 def state():
-    req = urllib.request.Request(snapshots.BASE[:-3] + "/state", headers={"X-Restock-User":"tester"})
+    req = urllib.request.Request(snapshots.BASE[:-3] + "/state", headers={"X-Restock-User":"tester", "X-Pangu-Role":"admin"})
     return json.load(urllib.request.urlopen(req))
 
 

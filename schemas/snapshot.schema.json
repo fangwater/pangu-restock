@@ -162,7 +162,7 @@
         "inboundNo": { "type": "string", "minLength": 1 },
         "warehouseCode": { "type": "string" },
         "group": { "type": "string" },
-        "status": { "type": "integer", "enum": [1, 4, 5] },
+        "status": { "type": "integer", "enum": [1, 2, 4, 5] },
         "transitState": { "type": "string", "enum": ["待定船", "已定船待装柜", "在途", "已到港未收货", "已上架", "已取消"] },
         "expectedDate": { "type": ["string", "null"], "format": "date" },
         "portEta": { "type": ["string", "null"], "format": "date" },
@@ -177,7 +177,7 @@
         "confidence": { "type": ["string", "null"], "enum": ["高", "中", "低", null] },
         "lines": {
           "type": "array", "minItems": 1,
-          "items": { "type": "object", "required": ["sku", "qty"], "properties": { "sku": { "type": "string" }, "qty": { "type": "integer", "minimum": 1 } } }
+          "items": { "type": "object", "required": ["sku", "qty"], "properties": { "sku": { "type": "string" }, "qty": { "type": "integer", "minimum": 1 }, "received": { "type": "integer", "minimum": 0 } } }
         }
       },
       "additionalProperties": true

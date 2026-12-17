@@ -74,10 +74,11 @@
     };
     BATCHES.push(b);
     o.lines.forEach(function (l) {
-      if (!l.qty) return;
+      var remaining = o.status === 2 ? l.qty - l.received : l.qty;
+      if (remaining <= 0) return;
       var k = l.sku + "|" + o.group;
       var arr = BATCH[k] || (BATCH[k] = []);
-      arr.push(Object.assign({}, b, { qty: l.qty, sku: l.sku }));
+      arr.push(Object.assign({}, b, { qty: remaining, sku: l.sku }));
     });
   });
   Object.keys(BATCH).forEach(function (k) {

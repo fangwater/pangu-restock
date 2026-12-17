@@ -182,7 +182,7 @@
         skuCount: skus.length,
         inventoryRows: (s.stock || []).length,
         inboundOrders: inbound.length,
-        inboundPending: inbound.filter(function (o) { return o.status === 1; }).length,
+        inboundPending: inbound.filter(function (o) { return o.status === 1 || o.status === 2; }).length,
         inboundShelved: inbound.filter(function (o) { return o.status === 4; }).length,
         vessels: vessels.length,
         purchaseEntries: purchases.length,
@@ -190,7 +190,7 @@
         outboundRows: outbound.length,
         outboundRange: dates.length ? [dates[0], dates[dates.length - 1]] : ["", ""],
         stockAvail: avail, stockLock: lock, stockTrans: trans,
-        inboundQty: inbound.filter(function (o) { return o.status === 1; }).reduce(function (a, o) { return a + o.qty; }, 0)
+        inboundQty: inbound.filter(function (o) { return o.status === 1 || o.status === 2; }).reduce(function (a, o) { return a + o.qty - (o.status === 2 ? o.lines.reduce(function(sum,l){ return sum + l.received; },0) : 0); }, 0)
       };
     }
 
@@ -230,7 +230,7 @@
   }
 
   var MODE = (typeof location !== "undefined" && location.protocol === "file:") ? "local" : "online";
-  var updating = false;
+  var updating = false, canRefresh = false;
 
   function loadScript(src, onload, onerror) {
     var el = document.createElement("script");
@@ -242,8 +242,13 @@
   function startApp(done, bust) {
     var q = bust ? "?t=" + Date.now() : "";
     loadScript("assets/engine.js" + q, function () {
-      loadScript("assets/app.js" + q, function () { if (typeof done === "function") done(); });
-    });
+      loadScript("assets/app.js" + q, function () { if (typeof done === "function") done(); }, failed);
+    }, failed);
+    function failed() {
+      updating = false;
+      setBusy(false);
+      setStatus("更新失败：页面脚本加载失败", "err");
+    }
   }
   function formatError(err) { return err && err.message ? err.message : String(err); }
   function showError(msg) {
@@ -268,6 +273,7 @@
     var url = "api/state" + (cacheBust ? "?t=" + Date.now() : "");
     return fetch(url, { cache: "no-store", credentials: "same-origin" }).then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
+      canRefresh = r.headers.get("X-Restock-Refresh") === "1";
       window.canSimulate = r.headers.get("X-Restock-Simulate") === "1";
       return r.json();
     }).then(function (st) {
@@ -289,16 +295,36 @@
     var p = MODE === "local" ? fetchLocalDataState(false) : fetchOnlineState(false);
     p.then(function () { startApp(); }).catch(function (e) { showError(formatError(e)); });
   }
+  async function refreshSource() {
+    if (!canRefresh) return;
+    var end = Date.now() + 21 * 60 * 1000, job = null;
+    while (Date.now() < end) {
+      var res = await fetch("api/refresh", {
+        method: job ? "GET" : "POST", cache: "no-store",
+        headers: {"X-Restock-Request": "1"}
+      });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      var status = await res.json();
+      if (job && status.id !== job) throw new Error("更新任务已变更");
+      if (status.state === "failed") throw new Error(status.error || "服务器取数失败");
+      if (status.state === "done") return;
+      job = status.id;
+      await new Promise(function(resolve) { setTimeout(resolve, 3000); });
+    }
+    throw new Error("等待服务器超时");
+  }
   function refresh() {
     if (updating) return;
     updating = true;
     setBusy(true);
     setStatus("数据更新中…", "updating");
     var fetchFn = MODE === "local" ? fetchLocalDataState : fetchOnlineState;
-    fetchFn(true).then(function () {
+    refreshSource().then(function () { return fetchFn(true); }).then(function () {
+      var scroll = window.scrollY;
       startApp(function () {
         updating = false;
         setBusy(false);
+        window.scrollTo(0, scroll);
         setStatus("更新完成", "done");
       }, true);
     }).catch(function (err) {
