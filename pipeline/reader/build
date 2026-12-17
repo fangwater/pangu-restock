@@ -1,0 +1,10 @@
+#!/bin/bash
+# Run with the local XLWMS SDK on the warehouse host.
+set -euo pipefail
+umask 077
+tmp=$(mktemp -d)
+trap 'find "$tmp" -depth -delete' EXIT
+git -C "$HOME/xlwms-api-manager" archive HEAD go.mod go.sum internal migrations | tar -C "$tmp" -xf -
+cp "$(dirname "$0")"/reader*.go "$tmp/"
+(cd "$tmp"; go test -tags xlwms . && go build -mod=readonly -trimpath -tags xlwms -o reader .)
+install -m700 "$tmp/reader" "$1"
