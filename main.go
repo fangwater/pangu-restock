@@ -114,6 +114,10 @@ func (s *server) routes() http.Handler {
 			problem(w, 403, "无备货访问权限")
 			return
 		}
+		if r.URL.Path == "/api/forecast" {
+			s.saveForecast(w, r, admin)
+			return
+		}
 		if r.URL.Path == "/api/refresh" {
 			s.refresh(w, r, admin)
 			return
@@ -123,6 +127,9 @@ func (s *server) routes() http.Handler {
 			return
 		}
 		if r.URL.Path == "/api/state" {
+			if admin {
+				w.Header().Set("X-Restock-Forecast", "1")
+			}
 			if admin && len(workerKey()) > 0 {
 				w.Header().Set("X-Restock-Refresh", "1")
 			}

@@ -24,9 +24,10 @@
 
   var STATE = {
     tab: "overview", level: "all", cat: "ALL", group: "ALL", q: "", sort: "risk", sel: topSku(),
-    params: E.defaults(), manual: {}, overrides: {}, log: [], expand: {}
+    rules: D.forecast, params: E.defaults(), manual: {}, overrides: {}, log: [], expand: {}
   };
 
+  var forecast = window.forecastPanel(E, STATE, canSimulate, esc, fmt, pct, render, toast);
   function $(s, r) { return (r || document).querySelector(s); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function fmt(n) { if (n === null || n === undefined || isNaN(n)) return "—"; return Math.round(n).toLocaleString("en-US"); }
@@ -160,7 +161,7 @@
 
   function banners() {
     var s = D.summary;
-    return '<div class="banner info">库存与入库单 ' + esc(D.meta.builtAt) +
+    return (STATE.rules !== D.forecast ? '<div class="banner">需求系数试算 · 仅当前页面</div>' : "") + '<div class="banner info">库存与入库单 ' + esc(D.meta.builtAt) +
       '　出库日期 ' + esc(s.outboundRange[0]) + ' 至 ' + esc(s.outboundRange[1]) +
       '　海运 ' + s.vessels + ' 柜　采购发运证据 ' + s.purchaseEntries + ' 条</div>';
   }
@@ -177,7 +178,7 @@
     var dead = all.filter(function (r) { return r.status.key === "out"; }).length;
     var nearest = all.map(function (r) { return r.pos.nearest; }).filter(function (d) { return d && d >= D.meta.today; }).sort()[0];
     var kpis = '<div class="kpi">' +
-      kpi("全仓可售", fmt(t.avail), "54 个 SKU 全美合计，已扣锁定") +
+      kpi("全仓可售", fmt(t.avail), D.skus.length + " 个 SKU 全美合计，已扣锁定") +
       kpi("全仓在途", fmt(t.inTransit), "入库单待到货（全网）") +
       kpi("全仓头寸", fmt(t.position), "可售 + 在途") +
       kpi("全美预测日均", fmt1(totalDaily), "所有 SKU 预测日均之和") +
@@ -253,7 +254,7 @@
     }
     return '<div class="card"><div class="card-hd"><h2>全仓可售总览</h2><span class="muted">类目 › 装数 › 颜色 三级小计；点类目行折叠</span></div>' +
       '<div class="tablewrap tall"><table class="grid"><thead><tr><th>SKU / 类目</th><th>仓组</th><th class="n">可售</th><th class="n">锁定</th><th class="n">在途</th><th class="n">头寸</th><th class="n">全美日均</th><th class="n">可售天数</th><th class="n">首次断货</th><th>状态</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
-      '<p class="note">全仓头寸 = 全美可售（已扣锁定）＋ 入库单待到货；覆盖天数与首断按「全仓日均」推演。任一仓都能发全美，先看总量再看分仓，避免分仓口径放大偏差。</p></div>';
+      '<p class="note">全仓头寸 = 全美可售 + 入库单待到货。覆盖天数按当日预测日均折算，断货日按逐日需求和预计到仓日推演。</p></div>';
   }
 
   function tableGroup() {
@@ -261,7 +262,7 @@
     D.skus.forEach(function (s) {
       GROUPS.forEach(function (g) {
         var r = skuGroup(s, g);
-        if (!r.pos.hasStockRecord && !r.pos.inTransit && !r.pos.trans) return;
+        if (!r.rec.included) return;
         if (STATE.group !== "ALL" && STATE.group !== g) return;
         rows.push(r);
       });
@@ -280,7 +281,7 @@
     }).join("") || '<tr><td colspan="10" class="empty">没有匹配记录</td></tr>';
     return '<div class="card"><div class="card-hd"><h2>分仓明细</h2><span class="muted">' + rows.length + " 行 · 口径不变，仅拆到仓</span></div>" +
       '<div class="tablewrap tall"><table class="grid"><thead><tr><th>SKU</th><th>仓组</th><th class="n">可售</th><th class="n">锁定</th><th class="n">在途</th><th class="n">头寸</th><th class="n">分仓日均</th><th class="n">可售天数</th><th class="n">首断</th><th class="n">首次断货</th><th>状态</th></tr></thead><tbody>' + body + "</tbody></table></div>" +
-      '<p class="note">分仓日均只作结构参考（谁在卖），不单独下补货结论；补货量按全仓算，再按承接权重落到仓。</p></div>';
+      '<p class="note">分仓日均 = 全美预测日均 × 承接权重。</p></div>';
   }
 
   /* ---------- 2 单 SKU 详情 ---------- */
@@ -292,8 +293,7 @@
     var pos = all ? E.positionAll(STATE, sku.sku) : E.position(STATE, sku.sku, pick);
     var rec = all ? E.recommendAll(STATE, sku.sku) : E.recommend(STATE, sku.sku, pick);
     var tl = all ? E.timelineAll(STATE, sku.sku, STATE.params.projectionDays) : E.timeline(STATE, sku.sku, pick, STATE.params.projectionDays);
-    var win = (tl.windows || []).slice();
-    if (tl.hasDemand && pos.avail <= 0 && (!win.length || win[0].start > D.meta.today)) win = [{ start: D.meta.today, end: tl.first || D.meta.today, days: tl.first ? (E.diffDays(D.meta.today, tl.first) + 1) : 1 }].concat(win);
+    var win = tl.windows;
     var alloc = all ? E.allocate(STATE, rec) : null;
 
     var cats = CAT_ORDER.filter(function (c) { return D.skus.some(function (x) { return x.cat === c; }); });
@@ -312,7 +312,7 @@
     var gRows = GROUPS.map(function (g) {
       var p = E.position(STATE, sku.sku, g), r = E.recommend(STATE, sku.sku, g);
       var w = rec.weights ? rec.weights.weights[g] : null;
-      return "<tr><td><b>" + g + '</b><span class="sub">' + E.LT[g].total + " 天" + (w === null ? "" : w === 0 ? " · 停发" : " · 承接 " + pct(w)) + "</span></td>" +
+      return "<tr><td><b>" + g + '</b><span class="sub">' + E.LT[g].total + " 天" + (w === null ? "" : D.stopped.includes(g) ? " · 停发" : " · 承接 " + pct(w)) + "</span></td>" +
         '<td class="n">' + fmt(p.avail) + '</td><td class="n muted">' + (p.lock ? fmt(p.lock) : "—") + "</td>" +
         '<td class="n">' + (p.inTransit ? fmt(p.inTransit) : "—") + '</td><td class="n">' + fmt(p.position) + "</td>" +
         '<td class="n">' + (r.daily === null ? '<span class="pending">待核</span>' : fmtD(r.daily)) + "</td>" +
@@ -339,13 +339,13 @@
 
     var side = '<div class="card"><div class="card-hd"><h2>补货建议</h2><span class="muted">' + (all ? "全仓" : pick) + "</span></div>" +
       '<dl class="kv">' +
-      kv("预测日均", rec.daily ? fmtD(rec.daily) : "待核", all ? "全美 30 天 ÷ 30 × 趋势" : "本仓 30 天 ÷ 30 × 趋势") +
+      kv("预测日均", rec.daily === null ? "待核" : fmtD(rec.daily), all ? "全美基线 × 趋势 × 当日系数" : "全美预测 × 承接权重") +
       kv("可售天数", rec.coverDays === null ? "待核" : fmt1(rec.coverDays), "可售 ÷ 日均；含在途 " + (rec.coverAll === null ? "—" : fmt1(rec.coverAll) + " 天")) +
       kv("断货日", rec.first ? (rec.beyond ? "预计 " + rec.first : rec.first) : (rec.daily ? "窗口内不断" : "待核"), rec.beyond ? "超出 " + STATE.params.projectionDays + " 天推演窗口" : STATE.params.projectionDays + " 天推演") +
-      kv("最晚发运日", rec.latestShip || "待核", "首断 − 提前期 − 3 天") +
-      kv("建议量", rec.suggest === null ? "待核" : fmt(rec.suggest) + " 套", "目标水位 − 头寸，按装数取整") +
-      kv("加权提前期", all ? rec.leadTime + " 天" : E.LT[pick].total + " 天", all && rec.weights ? rec.weights.source : "该仓固定提前期") +
-      kv("目标水位", rec.target === null ? "待核" : fmt(rec.target), "日均 ×（提前期 + 45）") + "</dl>" +
+      kv("最晚发运日", rec.latestShip || "待核", "首断 − 提前期 − 发运缓冲") +
+      kv("建议量", rec.suggest === null ? "待核" : fmt(rec.suggest) + " 套", all ? "目标水位扣减头寸，与到仓前缺口取大" : "全美建议 × 承接权重，按余数分配") +
+      kv(all ? "加权提前期" : "提前期", all ? rec.leadTime + " 天" : E.LT[pick].total + " 天", all && rec.weights ? rec.weights.source : "该仓固定提前期") +
+      kv("目标水位", rec.target === null ? "待核" : fmt(rec.target), all ? "提前期、覆盖期及安全垫逐日需求之和" : "全美目标 × 承接权重") + "</dl>" +
       (all && alloc ? allocTable(alloc) : "") +
       '<div class="calc"><b>计算依据</b><ul>' + (rec.reason.length ? rec.reason.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") : "<li>按 5.3 / 5.5 公式计算。</li>") +
       (sku.box.innerVolumeM3 ? "<li>箱规：" + esc(sku.box.name) + " 内箱 " + esc(sku.box.innerCm) + " cm = " + sku.box.innerVolumeM3 + " m³。</li>" : "<li>该 SKU 未匹配内箱尺寸，拼柜不计体积。</li>") +
@@ -392,7 +392,8 @@
       var v = 0, c = 0; series.forEach(function (p) { if (E.wd(p.date) === i) { v += p.qty; c++; } });
       return { k: k, v: c ? Math.round(v / c) : 0 };
     });
-    var winStart = E.addDays(E.CUTOFF, -29);
+    var daysCount = STATE.params.demandWindow;
+    var winStart = E.addDays(E.CUTOFF, 1-daysCount);
     var last30 = series.filter(function (p) { return p.date >= winStart && p.date <= E.CUTOFF; }).reduce(function (a, b) { return a + b.qty; }, 0);
     var vol = {};
     D.outbound.forEach(function (r) { vol[r[2]] = (vol[r[2]] || 0) + r[3]; });
@@ -405,7 +406,7 @@
       var pa = E.positionAll(STATE, s.sku);
       var per = GROUPS.map(function (g) { var d2 = E.dailyAvg(STATE, s.sku, g); return d2.ok ? d2.forecast : 0; });
       return '<tr data-action="detail" data-sku="' + s.sku + '" class="rowlink"><td><b>' + esc(s.sku) + '</b><span class="sub">' + esc(s.cat) + " " + esc(s.color) + "</span></td>" +
-        '<td class="n">' + fmt(vol[s.sku] || 0) + '</td><td class="n">' + fmt1(a.base) + '</td><td class="n">' + (Math.round(a.trend * 100) / 100) + "</td>" +
+        '<td class="n">' + fmt(vol[s.sku] || 0) + '</td><td class="n">' + fmt1(a.base) + '</td><td class="n">' + (Math.round(a.trend * 100) / 100) + (a.short ? '<span class="sub">齐货期不足</span>' : "") + "</td>" +
         '<td class="n"><b>' + fmt1(a.forecast) + "</b></td>" +
         '<td class="n">' + (a.forecast > 0 ? fmt1(pa.avail / a.forecast) : "—") + "</td>" +
         per.map(function (v) { return '<td class="n muted">' + (v ? fmtD(v) : "—") + "</td>"; }).join("") +
@@ -414,9 +415,9 @@
 
     $("#view").innerHTML = banners() +
       '<div class="kpi">' + kpi("累计出库", fmt(tot) + " 套", keys[0] + " ~ " + D.meta.today) +
-      kpi("近 30 个完整日", fmt(last30), winStart + " ~ " + E.CUTOFF + " · 日均 " + fmt1(last30 / 30)) +
+      kpi("近 " + daysCount + " 个完整日", fmt(last30), winStart + " ~ " + E.CUTOFF + " · 日均 " + fmt1(last30 / daysCount)) +
       kpi("有出库 SKU", ordered.filter(function (s) { return E.dailyAvgAll(STATE, s.sku).ok; }).length + " / " + D.skus.length, "全仓口径") +
-      kpi("预测日均合计", fmt1(ordered.reduce(function (a, s) { var d = E.dailyAvgAll(STATE, s.sku); return a + (d.ok ? d.forecast : 0); }, 0)), "含趋势因子；近 30 天实际日均 " + fmt1(last30 / 30)) + "</div>" +
+      kpi("预测日均合计", fmt1(ordered.reduce(function (a, s) { var d = E.dailyAvgAll(STATE, s.sku); return a + (d.ok ? d.forecast : 0); }, 0)), "含趋势和当日系数 · 窗口实际日均 " + fmt1(last30 / daysCount)) + "</div>" +
       '<div class="cols"><div class="card"><div class="card-hd"><h2>逐日出库（全仓）</h2><span class="muted">按仓本地时区归日 · 已出库单 · 鼠标悬停看当日</span></div>' + lineChart(series, { label: "出库", weekday: true }) +
       '<p class="note">周六≈0、周日低、周一承接周末订单形成峰值；日均用「周总量 ÷ 7」，不剔除任何一天。</p></div>' +
       '<div class="side"><div class="card"><div class="card-hd"><h2>周内形态</h2></div>' + barChart(wk) + '<p class="note">校验归日时区用。</p></div></div></div>' +
@@ -424,7 +425,7 @@
       '<div class="tablewrap tall"><table class="grid"><thead><tr><th>SKU</th><th class="n">累计出库</th><th class="n">基线日均</th><th class="n">趋势</th><th class="n">全美预测日均</th><th class="n">库存可用天数</th>' +
       GROUPS.map(function (g) { return '<th class="n">' + g + "</th>"; }).join("") + "<th>状态</th></tr></thead><tbody>" + rows + "</tbody></table></div>" +
       (hidden ? '<p class="note">已隐藏 ' + hidden + " 个近两个月无销售的 SKU（可能是新品或停售，样本不足不预测）。</p>" : "") +
-      '<p class="note">趋势因子用「完整周」：截至最近一个已结束的周六 ' + E.CUTOFF + '，本周（' + E.WEEK1.start + ' ~ ' + E.WEEK1.end + '）对比上周（' + E.WEEK2.start + ' ~ ' + E.WEEK2.end + '），今天只跑了半天不计入。库存可用天数 = 当前可售 ÷ 预测日均（不含在途）。11/16 当日数据止于 14:16，属抓取截断；近两个月无出库的 SKU 不显示。</p></div>';
+      '<p class="note">全美基线 × 趋势 × 当日系数 = 全美预测日均。趋势按截至 ' + E.CUTOFF + ' 的相邻两个窗口计算。分仓日均 = 全美预测日均 × 承接权重。</p></div>';
   }
 
   /* ---------- 4 店铺与平台 ---------- */
@@ -472,10 +473,8 @@
     var byGroup = {};
     recs.forEach(function (r) {
       if (!r.suggest) return;
-      GROUPS.forEach(function (g) {
-        var w = r.weights.weights[g] || 0;
-        if (w <= 0) return;
-        var q = Math.round(r.suggest * w);
+      E.allocate(STATE,r).rows.forEach(function (row) {
+        var g = row.group, q = row.suggest;
         if (q <= 0) return;
         var o = byGroup[g] || (byGroup[g] = { group: g, items: [], volume: 0, missing: 0, qty: 0 });
         var box = E.SKU[r.sku].box;
@@ -497,11 +496,11 @@
 
     $("#view").innerHTML = banners() +
       '<div class="card"><div class="card-hd"><h2>断货预警与建议（全仓口径）</h2><span class="muted">' + recs.length + " 个 SKU · 按紧急度排序</span><button class=\"btn small\" data-action=\"export\">导出 CSV</button></div>" +
-      '<div class="tablewrap tall"><table class="grid"><thead><tr><th>SKU</th><th class="n">全美日均</th><th class="n">头寸</th><th class="n">可售天数</th><th class="n">断货日</th><th class="n">最晚发运</th><th class="n">建议量</th><th>权重 美东/美西/休/亚</th><th>紧急度</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
-      '<p class="note">建议量 = 全美日均 ×（加权提前期 + 30 + 15）− 全仓头寸，按装数向上取整；加权提前期 = Σ 承接权重 × 仓组提前期，亚特兰大权重为 0。' +
+      '<div class="tablewrap tall"><table class="grid"><thead><tr><th>SKU</th><th class="n">全美日均</th><th class="n">头寸</th><th class="n">可售天数</th><th class="n">断货日</th><th class="n">最晚发运</th><th class="n">建议量</th><th>权重 ' + GROUPS.map(esc).join('/') + '</th><th>紧急度</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
+      '<p class="note">建议量取逐日需求合计扣减头寸与首次到仓前缺口的较大值，按装数向上取整。' +
       (covered ? " 另有 " + covered + " 个副 SKU（同系列同装数同颜色、挂钩数更少）断货但主 SKU 有货，可由主品同仓发货，不出补货建议。" : "") + "</p></div>" +
       '<div class="card"><div class="card-hd"><h2>按仓承接与拼柜</h2><span class="muted">全仓建议量按权重落到目的仓，再按内箱体积校验 70 m³</span></div>' + consHtml +
-      '<p class="note">权重来自各 SKU 近 30 天分仓出库；亚特兰大停发后其份额按 6:4 转美东/休斯顿，可在参数中心调整。</p></div>';
+      '<p class="note">分仓建议按实际出库占比分配，停发仓份额按配置转分。</p></div>';
   }
 
   /* ---------- 6 数据源与核对 ---------- */
@@ -553,14 +552,14 @@
   /* ---------- 7 映射与参数 ---------- */
   function vParams() {
     var p = STATE.params;
-    var pf = [["coverage", "覆盖期（天）", "标准覆盖"], ["pad", "安全垫（天）", "合计 45 天"],
-      ["demandWindow", "需求基础窗口（天）", "全仓月均"], ["trendWindow", "趋势窗口（天）", "封顶 ±30%"],
+    var pf = [["coverage", "覆盖期（天）", "标准覆盖"], ["pad", "安全垫（天）", "计入目标水位"],
+      ["demandWindow", "需求基础窗口（天）", "全仓月均"], ["trendWindow", "趋势窗口（天）", "封顶 ±" + p.trendCapPct + "%"],
       ["shipBuffer", "发运缓冲（天）", "全局"], ["containerVolume", "整柜容积（m³）", "理论校验"],
       ["tolerancePct", "数量容差（%）", "交叉验证"], ["soldOutValidDays", "断货判定有效日", "连续 0 出库"],
-      ["projectionDays", "推演窗口（天）", "时间轴长度"], ["splitEast", "亚特兰大→美东比例", "0–1"],
-      ["splitHouston", "亚特兰大→休斯顿比例", "0–1"]]
+      ["projectionDays", "推演窗口（天）", "时间轴长度"]]
+      .concat(D.targets.map(function (t,i) { return ["split"+i, "停发仓 → " + esc(t.group), "承接比例"]; }))
       .map(function (x) {
-        var step = (x[0] === "splitEast" || x[0] === "splitHouston") ? "0.05" : "1";
+        var step = x[0].startsWith("split") ? "0.01" : "1";
         return "<tr><td>" + x[1] + '<span class="sub">' + x[2] + '</span></td><td class="n"><input class="num" data-param="' + x[0] + '" type="number" step="' + step + '" value="' + p[x[0]] + '"></td><td class="muted">' + D.defaults[x[0]] + "</td></tr>";
       }).join("");
 
@@ -578,7 +577,7 @@
         "<td>" + (s.box.innerVolumeM3 ? esc(s.box.innerCm) + '<span class="sub">' + s.box.innerVolumeM3 + " m³</span>" : '<span class="tag soon">待核</span>') + "</td>" +
         "<td>" + GROUPS.map(function (g) { return '<span class="sub">' + g + " " + pct(w.weights[g]) + "</span>"; }).join("") + "</td>" +
         '<td><select class="sel" data-ov="lifecycle" data-sku="' + s.sku + '">' + ["待核", "在售", "清仓", "停售", "新品"].map(function (x) { return "<option" + ((o.lifecycle || "待核") === x ? " selected" : "") + ">" + x + "</option>"; }).join("") + "</select></td>" +
-        '<td class="n"><input class="num sm" data-ov="manual" data-sku="' + s.sku + '" type="number" step="0.1" placeholder="自动" value="' + (STATE.manual["ALL|" + s.sku] || "") + '"></td></tr>';
+        '<td class="n"><input class="num sm" data-ov="manual" data-sku="' + s.sku + '" type="number" step="0.1" placeholder="自动" value="' + (STATE.manual["ALL|" + s.sku] ?? "") + '"></td></tr>';
     }).join("");
 
     var logs = STATE.log.length ? STATE.log.map(function (l) { return '<tr><td class="muted">' + l.ts + "</td><td>" + esc(l.what) + '</td><td class="n">' + esc(l.a) + '</td><td class="n">' + esc(l.b) + "</td></tr>"; }).join("") : '<tr><td colspan="4" class="empty">暂无人工变更</td></tr>';
@@ -586,24 +585,24 @@
     $("#view").innerHTML = banners() +
       '<div class="card"><div class="card-hd"><h2>参数中心</h2><span class="muted">' + (canSimulate ? "试算仅在当前页面生效" : "只读") + '</span><button class="btn ghost small" data-action="reset">恢复默认</button></div>' +
       '<div class="tablewrap"><table class="grid"><thead><tr><th>参数</th><th class="n">当前值</th><th>默认</th></tr></thead><tbody>' + pf + "</tbody></table></div>" +
-      '<p class="note">亚特兰大停发：承接权重为 0，其历史份额按「美东 : 休斯顿」比例转嫁（默认 0.6 : 0.4，建议和为 1）。</p></div>' +
+      '<p class="note">停发仓 ' + (D.stopped.map(esc).join("、") || "无") + '。转分比例按合计归一。</p></div>' +
       '<div class="card"><div class="card-hd"><h2>提前期四段（天）</h2></div>' +
       '<div class="tablewrap"><table class="grid tight"><thead><tr><th>仓组</th><th class="n">备货等船</th><th class="n">开船到港</th><th class="n">到港到提柜</th><th class="n">提柜到上架</th><th class="n">合计</th></tr></thead><tbody>' + ltf + "</tbody></table></div></div>" +
       '<div class="card"><div class="card-hd"><h2>SKU 映射、箱规与承接权重</h2><span class="muted">解码自 OMS SKU；箱规挂采购尺寸表</span></div>' +
-      '<div class="tablewrap tall"><table class="grid"><thead><tr><th>SKU</th><th>类目</th><th class="n">装数</th><th>颜色</th><th>挂钩</th><th>内箱</th><th>承接权重</th><th>生命周期</th><th class="n">手工全仓日均</th></tr></thead><tbody>' + mapf + "</tbody></table></div>" +
+      '<div class="tablewrap tall"><table class="grid"><thead><tr><th>SKU</th><th>类目</th><th class="n">装数</th><th>颜色</th><th>挂钩</th><th>内箱</th><th>承接权重</th><th>生命周期</th><th class="n">手工全仓基线日均</th></tr></thead><tbody>' + mapf + "</tbody></table></div>" +
       '<p class="note">箱规缺失的 SKU 不计入体积。</p></div>' +
       '<div class="card"><div class="card-hd"><h2>变更留痕</h2><span class="muted">' + STATE.log.length + " 条</span></div>" +
       '<div class="tablewrap"><table class="grid tight"><thead><tr><th>时间</th><th>对象</th><th class="n">原值</th><th class="n">新值</th></tr></thead><tbody>' + logs + "</tbody></table></div></div>";
   }
 
   function exportCsv() {
-    var rows = [["SKU", "名称", "全美日均", "全仓可售", "全仓在途", "全仓头寸", "覆盖天数", "首断", "最晚发运", "建议量", "美东权重", "休斯顿权重", "紧急度"]];
+    var rows = [["SKU", "名称", "全美日均", "全仓可售", "全仓在途", "全仓头寸", "覆盖天数", "首断", "最晚发运", "建议量", ...GROUPS.map(function (g) { return g+"权重"; }), "紧急度"]];
     D.skus.forEach(function (s) {
       var r = E.recommendAll(STATE, s.sku);
       if (r.daily === null) return;
       rows.push([s.sku, s.name, E.r1(r.daily), r.avail, r.inTransit, r.position, r.coverDays === null ? "" : r.coverDays,
         r.first || "", r.latestShip || "", r.suggest === null ? "" : r.suggest,
-        pct(r.weights.weights["美东"]), pct(r.weights.weights["休斯顿"]), r.urgency]);
+        ...GROUPS.map(function (g) { return pct(r.weights.weights[g]); }), r.urgency]);
     });
     var csv = "\ufeff" + rows.map(function (r) { return r.map(function (x) { return '"' + String(x).replace(/"/g, '""') + '"'; }).join(","); }).join("\n");
     var a = document.createElement("a");
@@ -631,6 +630,7 @@
         $('#view [data-action="reset"]').remove();
       }
     }
+    if (STATE.tab === "params" || STATE.tab === "sales") forecast.mount($("#view .banner.info"));
     if (keep && wraps.length) {
       var now = document.querySelectorAll("#view .tablewrap");
       for (var i = 0; i < now.length && i < wraps.length; i++) now[i].scrollTop = wraps[i];
@@ -676,11 +676,17 @@
     if (!canSimulate || t.id === "skuSel") { return; }
     if (t.dataset.param) {
       var k = t.dataset.param, old = STATE.params[k], val = Number(t.value);
-      if (isNaN(val)) return;
+      var max = {demandWindow:365,trendWindow:28,projectionDays:730,tolerancePct:100};
+      if (!t.value || !Number.isFinite(val) || val < 0 || val > (max[k] || 3650) ||
+          (["demandWindow","trendWindow","projectionDays","soldOutValidDays","containerVolume"].includes(k) && val < 1) ||
+          (k.startsWith("split") ? val > 1 : !Number.isInteger(val))) {
+        t.value = old; toast("参数超出范围",true); return;
+      }
       STATE.params[k] = val; logIt("参数 " + k, old, val); render(); return;
     }
     if (t.dataset.lt !== undefined) {
       var i = +t.dataset.lt, key = t.dataset.k, o = D.leadTime[i][key];
+      if (!t.value || !t.checkValidity() || +t.value > 3650) { t.value=o; return; }
       D.leadTime[i][key] = Number(t.value);
       E.LT[D.leadTime[i].group] = Object.assign({}, D.leadTime[i], { total: D.leadTime[i].prep + D.leadTime[i].sea + D.leadTime[i].port2pick + D.leadTime[i].pick2shelf });
       logIt("提前期 " + D.leadTime[i].group + "." + key, o, t.value); render(); return;
@@ -689,8 +695,9 @@
       var sid = t.dataset.sku, f = t.dataset.ov;
       if (f === "manual") {
         var key2 = "ALL|" + sid, prev = STATE.manual[key2];
+        if (t.value && (+t.value < 0 || !Number.isFinite(+t.value))) { render(); return; }
         if (t.value === "") delete STATE.manual[key2]; else STATE.manual[key2] = Number(t.value);
-        logIt("手工全仓日均 " + sid, prev === undefined ? "自动" : prev, t.value === "" ? "自动" : t.value);
+        logIt("手工全仓基线日均 " + sid, prev === undefined ? "自动" : prev, t.value === "" ? "自动" : t.value);
       } else {
         var ov = STATE.overrides[sid] || (STATE.overrides[sid] = {});
         var oldv = ov[f]; ov[f] = t.value; logIt("生命周期 " + sid, oldv || "待核", t.value);

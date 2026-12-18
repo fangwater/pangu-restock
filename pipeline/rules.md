@@ -102,7 +102,7 @@
 | 参数 | 默认 | 含义 |
 |---|---|---|
 | `demandWindow` | 30 | 基线完整日窗口 |
-| `trendWindow` | 7 | 趋势完整周天数（固定 7） |
+| `trendWindow` | 7 | 趋势比较窗口天数 |
 | `trendCapPct` | 30 | 趋势因子封顶 ±% |
 | `minDailyForTrend` | 1 | 日均低于该值不启用趋势放大 |
 | `anchorWindow` | 7 | 断货还原锚值窗口（有效日） |
@@ -117,31 +117,13 @@
 | `newProductDays` | 60 | 新品保护期（天） |
 | `transferPolicy` | 停发仓 6:4 转承 | 停止发货的仓组及其份额转嫁目标 |
 
-### 3.2 完整周与统计窗口
+### 3.2 完整日与分仓
 
-- `TODAY = meta.today`；`cutoffDate` 为不晚于 `TODAY - 1` 的最近周六（若 `TODAY` 是周六则取上周六）；
-- `week1 = [cutoff-6, cutoff]`，`week2 = [cutoff-13, cutoff-7]`；
-- `baseWindow = [cutoff-29, cutoff]`（30 个完整自然日）；今天与未结束的本周不进入统计。
+基线和趋势截至全部仓均已结束的最近周六，分仓比例截至全部仓均已结束的最近一日。类目齐货起始日和时段系数独立于 OMS 截面保存。
 
 ### 3.3 需求日均
 
-**分仓组（`dailyAvg(group)`）**：
-
-```
-base      = Σ 出库(baseWindow) / demandWindow
-last7avg  = Σ 出库(week1) / 7
-prev7avg  = Σ 出库(week2) / 7
-trend     = clamp(last7avg / prev7avg, 1 - cap, 1 + cap)   # base<minDailyForTrend 或 prev7avg=0 → 1
-season    = 类目×月份季节因子（未配置 = 1）
-forecast  = base × trend × season
-```
-
-**全仓（`dailyAvgAll`）**：先把各仓组出库合并为全仓按日出库，再用同一公式；断货还原只作用于全仓口径：
-
-- 触发：全仓可售 = 0、有最后出库日 `lastSale`、且 `TODAY - lastSale ≥ soldOutValidDays`；
-- 锚值 `anchor = 出库[lastSale-6, lastSale] 合计 / 7`（或有效日窗口口径）；还原后 `base = anchor`、`trend = 1`、`forecast = anchor`；
-- 原始出库始终保留，不覆盖；无出库记录为 `待核`；近 60 天无出库的 SKU 在销量预测表隐藏并计数；
-- `manualDaily`（人工日均覆盖）存在时直接作为 forecast，trend=1，不计趋势。
+详见[全美需求速率与预测设置](../docs/03-data-formulas.md)。全美 SKU 按完整窗口出库量除以各日系数之和计算基线，乘全美趋势、当日月系数与时段系数。断货还原和手工覆盖仅作用于全美基线。齐货期不足时趋势取 1，分仓预测等于全美预测乘实际出库占比。
 
 ### 3.4 在途五档、头寸
 
@@ -167,24 +149,24 @@ coverAll    = position / forecast         # 含在途天数
 按日推演至 `max(projectionDays, 730)` 天（从 `TODAY` 开始）：
 
 ```
-qty = position
-每日: qty += 当日到仓量; qty -= forecast（仅 forecast>0）; 若 qty<0 累计 gap 并置 0
-若 forecast>0 且 qty<=0（i>0）→ 记断货日，连续日期合并为断货窗口 {start,end,days}
+qty = available
+每日: qty += 当日到仓量; qty -= forecast(date); 若 qty<0 累计 gap 并置 0
+若 forecast>0 且 qty<=0→ 记断货日，连续日期合并为断货窗口 {start,end,days}
 ```
 
 输出 `firstStockout`、`windows[]`、`stockOutDays`、`gap`、`beyond`（首断超出 `projectionDays` 窗口）；展示窗口内不断货时，把 730 天模拟的首断日作为预计售完日。
 
 ### 3.6 承接权重与补货建议
 
-- 各仓组权重 `raw[g] = forecast_g`（近 30 天分仓日均，仅 >0 的组）；`w[g] = raw[g] / Σ raw`；总量为 0 时使用默认 6:4（美东/休斯顿）；
-- 停发仓组（`transferPolicy.stoppedGroups`）：该仓权重置 0，其原权重按 `targets[].ratio` 转给承接仓（默认 6:4）；
+- 按 SKU 在齐货后的窗口内实际出库占比计算权重。齐货日数不足或该 SKU 无出库时使用同期类目占比。无有效样本时按配置承接或在发仓均分。
+- 停发仓组权重归零，原份额按配置比例归一后转给在发仓。
 - 加权提前期 `Lw = Σ w[g] × L(g)`，其中 `L(g) = prep + sea + port2pick + pick2shelf`；
-- `target = forecast × (Lw + coverage + pad)`；
-- `gapBefore`：当前到最近到仓日之间断货窗口天数 × forecast；
+- `target = 提前期、覆盖期、安全垫内逐日预测合计`；
+- `gapBefore`：首批到仓前逐日缺口合计；
 - `suggestRaw = max(0, target - position, gapBefore)`；`suggest = ceilTo(suggestRaw, pack)`（按销售包装装数向上取整）；
 - `latestShip = firstStockout - round(Lw) - shipBuffer`；`arriveBy = latestShip + round(Lw)`；
 - 紧急度：`firstStockout ≤ TODAY` → 已进入断货窗口；`latestShip < TODAY` → 发运日已过；`firstStockout - TODAY ≤ 30` → 30 天内断货；其余 → 正常；无断货 → 窗口内不断；清仓/停售不出建议（`suggest = null`）；
-- 分仓落地：`suggest_g = round(suggest × w[g])`，只保留 `w[g] > 0` 的仓组。
+- 分仓建议按权重下取整，余量按小数部分从大到小分配。
 
 ### 3.7 拼柜
 

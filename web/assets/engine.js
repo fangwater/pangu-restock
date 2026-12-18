@@ -1,7 +1,4 @@
-/* Pangu 备货系统 — 算法引擎
- * 口径：Pangu备货系统设计方案_v0.2.docx
- * 数据：assets/data.js（由 scripts/build_dataset.py 从 OMS / 海运 DS / 采购模块生成）
- */
+/* Pangu 备货系统 · 全美需求、分仓承接与逐日库存推演 */
 (function () {
   var D = window.PANGU_DATA;
   var TODAY = D.meta.today;
@@ -30,12 +27,14 @@
     }
     return addDays(today, -1);
   }
-  var CUTOFF = lastSaturday(TODAY);
+  var LOCAL_DAY = D.meta.localToday || TODAY;
+  var COMPLETE = addDays(LOCAL_DAY, -1);
+  var CUTOFF = lastSaturday(LOCAL_DAY);
   var WEEK1 = { start: addDays(CUTOFF, -6), end: CUTOFF };
   var WEEK2 = { start: addDays(CUTOFF, -13), end: addDays(CUTOFF, -7) };
 
   /* ---------- 索引 ---------- */
-  var SKU = {}, BY_GROUP = {};
+  var SKU = {};
   D.skus.forEach(function (s) { SKU[s.sku] = s; });
 
   var OUT = {};           // sku|group -> {sum30, byDate, lastSale, total}
@@ -56,7 +55,7 @@
   D.inbound.forEach(function (o) {
     if (o.status === 5) return;
     var shelved = o.status === 4;
-    var lt = LT[o.group] || LT["美东"];
+    var lt = LT[o.group];
     var arrive = o.expected || (o.vesselEta ? addDays(o.vesselEta, lt.port2pick + lt.pick2shelf) : "");
     var status, conf;
     if (shelved) { status = "已上架"; conf = "高"; }
@@ -85,56 +84,43 @@
     BATCH[k].sort(function (a, b) { return (a.arrive || "9999") < (b.arrive || "9999") ? -1 : 1; });
   });
 
-  /* ---------- 需求速率（5.1） ---------- */
-  function dailyAvg(state, skuCode, group) {
-    var p = state.params;
-    var win = p.demandWindow;
-    var o = OUT[skuCode + "|" + group];
-    var from = addDays(CUTOFF, -(win - 1));
-    var manual = state.manual[skuCode + "|" + group];
-    if (manual !== undefined && manual !== null && manual !== "") {
-      return { ok: true, base: +manual, trend: 1, season: 1, forecast: +manual, manual: true, samples: o ? o.total : 0 };
-    }
-    if (!o) return { ok: false, base: null, trend: 1, season: 1, forecast: null, samples: 0, reason: "近 90 天无出库记录" };
+  // Inventory history is incomplete. Only explicit category dates limit share samples.
+  function since(state, category) {
+    var row = (state.rules || D.forecast).starts.find(function (v) { return v.categoryId === category; });
+    return row ? row.start : "";
+  }
 
-    function sumRange(a, b) {
-      var span = diffDays(a, b), s = 0;
-      Object.keys(o.byDate).forEach(function (d) { var k = diffDays(a, d); if (k >= 0 && k <= span) s += o.byDate[d]; });
-      return s;
-    }
-    var sum30 = sumRange(from, CUTOFF);
-    var base = sum30 / win;
-    var last7 = sumRange(WEEK1.start, WEEK1.end) / 7;
-    var prev7 = sumRange(WEEK2.start, WEEK2.end) / 7;
-    var trend = 1;
-    if (base >= p.minDailyForTrend && prev7 > 0) {
-      var cap = p.trendCapPct / 100;
-      trend = Math.min(1 + cap, Math.max(1 - cap, last7 / prev7));
-    }
-    return {
-      ok: true, base: base, sum30: sum30, trend: trend, season: 1, forecast: base * trend,
-      last7: last7, prev7: prev7, samples: o.total, lastSale: o.lastSale,
-      zeroRun: zeroRun(o, state, skuCode, group), cutoff: CUTOFF, week1: WEEK1, week2: WEEK2
+  function dailyAvg(state, sku, group) {
+    var all = dailyAvgAll(state, sku);
+    if (!all.ok) return all;
+    var share = weights(state, sku).weights[group];
+    return Object.assign({}, all, { base: all.base * share, normal: all.normal * share,
+      forecast: all.forecast * share, share: share });
+  }
+
+  function calendar(state, category) {
+    var monthly = (D.seasonFactors || []).filter(function (x) { return x.categoryId === category; });
+    var periods = (state.rules || D.forecast).periods.filter(function (x) { return !x.categoryId || x.categoryId === category; });
+    if (!monthly.length && !periods.length) return function () { return 1; };
+    // A category override replaces a global event. Never compound two events.
+    periods.sort(function (a, b) { return Number(!!b.categoryId) - Number(!!a.categoryId); });
+    return function (date) {
+      var month = Number(date.slice(5,7));
+      var m = monthly.find(function (v) { return v.month === month; });
+      var p = periods.find(function (v) { return v.start <= date && date <= v.end; });
+      return (m ? m.factor : 1) * (p ? p.factor : 1);
     };
   }
 
-  /* 断货推定：尾部连续 0 出库 ≥ 有效日数，且当前可售为 0 */
-  function zeroRun(o, state, skuCode, group) {
-    var p = state.params;
-    var pos = position(state, skuCode, group);
-    if (pos.avail > 0) return null;
-    var n = 0, d = TODAY;
-    while (n < 60) {
-      if (o && o.byDate[d]) break;
-      n++; d = addDays(d, -1);
-    }
-    if (n < p.soldOutValidDays) return null;
-    var start = addDays(TODAY, -(n - 1));
-    // 锚值：断货前 7 天有效日均
-    var a = addDays(start, -7), sum = 0, cnt = 0;
-    for (var i = 0; i < 7; i++) { var dd = addDays(a, i); if (o && o.byDate[dd]) { sum += o.byDate[dd]; cnt++; } }
-    var anchor = cnt ? sum / cnt : null;
-    return { days: n, start: start, end: TODAY, anchor: anchor, restored: anchor ? anchor * n : null };
+  var dates = [];
+  function future(i) { return dates[i] || (dates[i] = addDays(TODAY,i)); }
+  function demand(da, date) { return da.normal ? da.normal * da.factor(date) : 0; }
+
+  // Weighted lead times can include a fraction of the last day.
+  function cumulative(da, days) {
+    var total = 0;
+    for (var i = 0; i < days; i++) total += demand(da, future(i)) * Math.min(1, days - i);
+    return total;
   }
 
   /* ---------- 头寸（四、5/6） ---------- */
@@ -159,87 +145,31 @@
     };
   }
 
-  /* ---------- 时间轴（5.2） ---------- */
-  function timeline(state, skuCode, group, days) {
-    var p = state.params;
-    var horizon = days || p.projectionDays;
-    var da = dailyAvg(state, skuCode, group);
-    var pos = position(state, skuCode, group);
-    var daily = da.forecast || 0;
-    var arrivals = {};
-    pos.batches.forEach(function (b) {
-      if (!b.arrive) return;
-      var off = diffDays(TODAY, b.arrive);
-      if (off >= 0 && off <= horizon) arrivals[off] = (arrivals[off] || 0) + b.qty;
-    });
-    var series = [], qty = pos.position, windows = [], cur = null, first = null, gap = 0;
-    for (var i = 0; i <= horizon; i++) {
-      var date = addDays(TODAY, i);
-      var arr = arrivals[i] || 0;
-      qty += arr;
-      if (daily > 0) qty -= daily;
-      if (qty < 0) { gap += -qty; qty = 0; }
-      series.push({ date: date, qty: qty, arrivals: arr });
-      var out = daily > 0 && qty <= 0 && i > 0;
-      if (out) {
-        if (first === null) first = date;
-        if (!cur) cur = { start: date, end: date, days: 1 };
-        else { cur.end = date; cur.days++; }
-      } else if (cur) { windows.push(cur); cur = null; }
-    }
-    if (cur) windows.push(cur);
-    return { daily: daily, hasDemand: daily > 0, series: series, windows: windows, first: first,
-      stockOutDays: windows.reduce(function (a, w) { return a + w.days; }, 0), gap: gap, pos: pos, avg: da };
+  function timeline(state, sku, group, days) {
+    return project(dailyAvg(state, sku, group), position(state, sku, group), days || state.params.projectionDays);
   }
 
-  /* ---------- 建议（5.3 / 5.5 / 5.6） ---------- */
-  function recommend(state, skuCode, group) {
-    var p = state.params, lt = LT[group], s = SKU[skuCode];
-    var tl = timeline(state, skuCode, group);
-    var pos = tl.pos, f = tl.hasDemand ? tl.daily : null;
-    var ov = state.overrides[skuCode] || {};
-    var r = {
-      sku: skuCode, spec: s ? s.name : skuCode, cn: s ? [s.cat, s.pack + "个装", s.color, s.hook].filter(Boolean).join(" · ") : "",
-      group: group, leadTime: lt.total, daily: f, avail: pos.avail, inTransit: pos.inTransit,
-      trans: pos.trans, position: pos.position, nearest: pos.nearest,
-      first: tl.first, windows: tl.windows, coverDays: null, target: null, ss: null, rop: null,
-      suggestRaw: null, suggest: null, latestShip: null, arriveBy: null, urgency: "待核", reason: [],
-      box: s ? s.box : null, lifecycle: ov.lifecycle || "待核", included: true
+  function recommend(state, sku, group) {
+    var tl = timeline(state, sku, group), pos = tl.pos, f = tl.avg.forecast;
+    var all = recommendAll(state, sku), row = allocate(state, all).rows.find(function (v) { return v.group === group; });
+    var lt = LT[group].total;
+    var ship = tl.first && addDays(tl.first, -(lt + state.params.shipBuffer));
+    return {
+      sku:sku, group:group, daily:f, leadTime:lt, avail:pos.avail, inTransit:pos.inTransit,
+      position:pos.position, nearest:pos.nearest, first:tl.first, windows:tl.windows, beyond:tl.beyond,
+      coverDays:f > 0 ? r1(pos.avail/f) : null, coverAll:f > 0 ? r1(pos.position/f) : null,
+      latestShip:ship, arriveBy:ship && addDays(ship,lt),
+      target:all.target === null ? null : r1(all.target * row.weight),
+      suggest:all.suggest === null ? null : row.suggest, weights:all.weights, box:all.box,
+      urgency:!f ? "无需求" : urgency(tl.first,ship),
+      reason:[all.weights.source, "分仓日均 = 全美预测日均 × " + r2(100 * row.weight) + "%"],
+      included:pos.hasStockRecord || !!pos.batches.length || !!pos.trans || row.weight > 0
     };
-    if (!pos.hasStockRecord && !pos.batches.length && !pos.trans) {
-      r.included = false; r.urgency = "无记录"; r.reason.push("该仓组无库存记录、无在途批次，按不补零原则排除"); return r;
-    }
-    if (!f) { r.reason.push("无出库记录，日均待核"); return r; }
-    if (f <= 0) { r.reason.push("近 30 天无出库，不出建议"); r.urgency = "无需求"; return r; }
-    r.coverDays = r1(pos.avail / f);
-    r.coverAll = r1(pos.position / f);
-    r.ss = r1(f * p.pad);
-    r.target = r1(f * (lt.total + p.coverage + p.pad));
-    r.rop = r1(f * lt.total + r.ss);
-    r.suggestRaw = Math.max(0, r.target - pos.position);
-    r.gapBefore = 0;
-    if (tl.first && pos.nearest) {
-      tl.windows.forEach(function (w) {
-        var a = w.start > TODAY ? w.start : TODAY;
-        var b = w.end < pos.nearest ? w.end : pos.nearest;
-        if (a <= b) r.gapBefore += (diffDays(a, b) + 1) * f;
-      });
-      if (r.gapBefore > 0) r.reason.push("首次断货 " + tl.first + " 早于最近到仓 " + pos.nearest + "，到仓前缺口约 " + Math.ceil(r.gapBefore));
-    }
-    var unit = s && s.pack ? s.pack : 1;   // 按销售包装（套）取整
-    r.suggest = ceilTo(Math.max(r.suggestRaw, r.gapBefore), unit);
-    if (tl.first) {
-      r.latestShip = addDays(tl.first, -(lt.total + p.shipBuffer));
-      r.arriveBy = addDays(r.latestShip, lt.total);
-      var dOut = diffDays(TODAY, tl.first), dShip = diffDays(TODAY, r.latestShip);
-      r.urgency = dOut <= 0 ? "已进入断货窗口" : dShip < 0 ? "发运日已过" : dOut <= 30 ? "30 天内断货" : "正常";
-    } else {
-      r.urgency = "窗口内不断";
-    }
-    if (r.lifecycle === "清仓" || r.lifecycle === "停售") {
-      r.reason.push("生命周期「" + r.lifecycle + "」不出建议"); r.urgency = "不适用"; r.suggest = null;
-    }
-    return r;
+  }
+
+  function urgency(first,ship) {
+    if (!first) return "窗口内不断";
+    return first <= TODAY ? "已进入断货窗口" : ship < TODAY ? "发运日已过" : diffDays(TODAY,first) <= 30 ? "30 天内断货" : "正常";
   }
 
   /* ---------- 拼柜（5.6） ---------- */
@@ -343,58 +273,90 @@
 
 
   /* ---------- 全仓（全美）口径：决策单元 = SKU ---------- */
-  function weights(state, skuCode) {
-    var p = state.params, w = {}, total = 0;
-    GROUPS.forEach(function (g) { var d = dailyAvg(state, skuCode, g); var v = d.ok && d.forecast > 0 ? d.forecast : 0; w[g] = v; total += v; });
-    if (total <= 0) { var base = {}; GROUPS.forEach(function (g) { base[g] = 0; }); base["美东"] = 0.6; base["休斯顿"] = 0.4; return { weights: base, source: "无分仓出库，按默认 6:4 分配" }; }
-    GROUPS.forEach(function (g) { w[g] = w[g] / total; });
-    var moved = 0;
-    if (p.atlantaOff && w["亚特兰大"] > 0) {
-      moved = w["亚特兰大"]; w["亚特兰大"] = 0;
-      w["美东"] += moved * p.splitEast;
-      w["休斯顿"] += moved * p.splitHouston;
+  var active = GROUPS.filter(function (g) { return !D.stopped.includes(g); });
+  var histories = new Map(), categories = new Map();
+  function record(index, key, group, date, qty) {
+    if (!index.has(key)) index.set(key, []);
+    index.get(key).push({group:group,date:date,qty:qty});
+  }
+  D.outbound.forEach(function (r) {
+    if (r[0] > COMPLETE) return;
+    record(histories, r[2], r[1], r[0], r[3]);
+    record(categories, SKU[r[2]].categoryId, r[1], r[0], r[3]);
+  });
+
+  function weights(state, sku) {
+    var cat = SKU[sku].categoryId, start = since(state,cat), win = state.params.demandWindow;
+    var from = addDays(COMPLETE,1-win);
+    var pooled = start > from;
+    if (pooled) from = start;
+    var w = Object.create(null), total = 0;
+    GROUPS.forEach(function (g) { w[g] = 0; });
+    function count(rows) {
+      (rows || []).forEach(function (r) {
+        if (r.date >= from) { w[r.group] += r.qty; total += r.qty; }
+      });
     }
-    return { weights: w, moved: moved, source: moved > 0 ? "亚特兰大停发，其 " + Math.round(moved * 100) + "% 按 " + Math.round(p.splitEast * 100) + ":" + Math.round(p.splitHouston * 100) + " 转美东/休斯顿" : "按近 30 天分仓出库占比" };
+    if (!pooled) count(histories.get(sku));
+    if (!total) { pooled = true; count(categories.get(cat)); }
+    var moved = 0;
+    GROUPS.forEach(function (g) {
+      w[g] = total ? w[g]/total : 0;
+      if (!active.includes(g)) { moved += w[g]; w[g] = 0; }
+    });
+    var dest = D.targets.map(function (t,i) {
+      return {group:t.group, ratio:Math.max(0,state.params["split"+i])};
+    }).filter(function (t) { return active.includes(t.group) && t.ratio > 0; });
+    if (!dest.length) dest = active.map(function (g) { return {group:g,ratio:1}; });
+    var sum = dest.reduce(function (n,t) { return n+t.ratio; },0);
+    dest.forEach(function (t) { w[t.group] += (total ? moved : 1)*t.ratio/sum; });
+    var source = total ? (pooled ? "类目" : "SKU") + "出库占比 " + from + " 至 " + COMPLETE : "无有效出库，按配置承接或在发仓均分";
+    return {weights:w, moved:moved, pooled:pooled, start:from, end:COMPLETE, source:source};
   }
 
   function dailyAvgAll(state, sku) {
-    var p = state.params, win = p.demandWindow;
-    var byDate = {}, total = 0, lastSale = null, any = false;
+    var p = state.params, win = p.demandWindow, cat = SKU[sku].categoryId;
+    var byDate = {}, total = 0, lastSale = null;
     GROUPS.forEach(function (g) {
       var o = OUT[sku + "|" + g];
       if (!o) return;
-      any = true;
       Object.keys(o.byDate).forEach(function (d) { byDate[d] = (byDate[d] || 0) + o.byDate[d]; });
       total += o.total;
       if (!lastSale || o.lastSale > lastSale) lastSale = o.lastSale;
     });
     var manual = state.manual["ALL|" + sku];
-    if (manual !== undefined && manual !== null && manual !== "") {
-      return { ok: true, base: +manual, trend: 1, forecast: +manual, manual: true, samples: total, byDate: byDate };
+    var fixed = manual !== undefined && manual !== null && manual !== "";
+    if (!lastSale && !fixed) return {ok:false,forecast:null,base:null,trend:1,samples:0,reason:"全仓无出库"};
+    var factor = calendar(state, cat);
+    // Normalize historical exposure so a seasonal dip is not applied twice.
+    function average(end, days) {
+      var quantity = 0, exposure = 0;
+      for (var i=0; i<days; i++) {
+        var d = addDays(end,-i);
+        quantity += byDate[d] || 0;
+        exposure += factor(d);
+      }
+      return quantity / exposure;
     }
-    if (!any) return { ok: false, forecast: null, base: null, trend: 1, samples: 0, reason: "近 90 天全仓无出库" };
-    function sumRange(a, b) { var span = diffDays(a, b), s = 0; for (var i = 0; i <= span; i++) { s += byDate[addDays(a, i)] || 0; } return s; }
-    var base = sumRange(addDays(CUTOFF, -(win - 1)), CUTOFF) / win;
-    var last7 = sumRange(WEEK1.start, WEEK1.end) / 7;
-    var prev7 = sumRange(WEEK2.start, WEEK2.end) / 7;
-    var trend = 1;
-    if (base >= p.minDailyForTrend && prev7 > 0) {
+    var base = fixed ? +manual : average(CUTOFF, win);
+    var n = p.trendWindow, last = average(CUTOFF,n), prev = average(addDays(CUTOFF,-n),n);
+    var start = since(state,cat);
+    var short = !!start && start > addDays(CUTOFF,1-Math.max(win,2*n));
+    var trend = 1, restored = null;
+    if (!fixed && !short && base >= p.minDailyForTrend && prev > 0) {
       var cap = p.trendCapPct / 100;
-      trend = Math.min(1 + cap, Math.max(1 - cap, last7 / prev7));
+      trend = Math.min(1+cap,Math.max(1-cap,last/prev));
     }
-    // 断货还原：全仓可售为 0 且最后出库已过去 ≥3 天 → 用断货前 7 天日均作锚值
-    var restored = null, posNow = positionAll(state, sku);
-    if (posNow.avail <= 0 && lastSale && diffDays(lastSale, TODAY) >= p.soldOutValidDays) {
-      var anchorStart = addDays(lastSale, -(p.anchorWindow - 1));
-      var anchor = sumRange(anchorStart, lastSale) / p.anchorWindow;
-      restored = { from: lastSale, days: diffDays(lastSale, TODAY), anchor: anchor,
-        anchorStart: anchorStart, prev30: base };
+    if (!fixed && positionAll(state,sku).avail <= 0 && lastSale && diffDays(lastSale,LOCAL_DAY) >= p.soldOutValidDays) {
+      var anchor = average(lastSale,p.anchorWindow);
+      restored = {from:lastSale,days:diffDays(lastSale,LOCAL_DAY),anchor:anchor,
+        anchorStart:addDays(lastSale,1-p.anchorWindow),prev30:base};
       base = anchor;
       trend = 1;
     }
-    return { ok: true, base: base, trend: trend, forecast: base * trend, last7: last7, prev7: prev7,
-      samples: total, lastSale: lastSale, byDate: byDate, restored: restored,
-      cutoff: CUTOFF, week1: WEEK1, week2: WEEK2 };
+    return {ok:true, base:base, trend:trend, normal:base*trend, season:factor(TODAY), factor:factor,
+      forecast:base*trend*factor(TODAY), samples:total, lastSale:lastSale, byDate:byDate,
+      last7:last,prev7:prev, manual:fixed, short:short, restored:restored, cutoff:CUTOFF};
   }
 
   function positionAll(state, sku) {
@@ -412,36 +374,46 @@
   }
 
   function timelineAll(state, sku, days) {
-    var p = state.params, horizon = days || p.projectionDays, total = Math.max(horizon, 730);
-    var da = dailyAvgAll(state, sku), pos = positionAll(state, sku);
-    var daily = da.forecast || 0, arrivals = {};
+    return project(dailyAvgAll(state,sku), positionAll(state,sku), days || state.params.projectionDays);
+  }
+
+  function project(da,pos,horizon) {
+    var total = Math.max(horizon,730), arrivals = {}, firstArrival = null;
     pos.batches.forEach(function (b) {
       if (!b.arrive) return;
       var off = diffDays(TODAY, b.arrive);
+      if (off >= 0 && (!firstArrival || b.arrive < firstArrival)) firstArrival = b.arrive;
       if (off >= 0 && off <= total) arrivals[off] = (arrivals[off] || 0) + b.qty;
     });
-    var series = [], qty = pos.position, windows = [], cur = null, first = null, gap = 0;
-    for (var i = 0; i <= total; i++) {
-      var date = addDays(TODAY, i), arr = arrivals[i] || 0;
-      qty += arr;
-      if (daily > 0) qty -= daily;
-      if (qty < 0) { gap += -qty; qty = 0; }
-      if (i <= horizon) series.push({ date: date, qty: qty, arrivals: arr });
-      var out = daily > 0 && qty <= 0 && i > 0;
-      if (out) {
+    // Start with available stock. Inbound is counted once, on its arrival date.
+    var series = [], qty = pos.avail, windows = [], cur = null, first = null, gap = 0, before = 0;
+    for (var i=0; i<=total; i++) {
+      var date = future(i), arr = arrivals[i] || 0, used = demand(da,date);
+      qty += arr - used;
+      if (qty < 0) {
+        if (i <= horizon) gap -= qty;
+        if (firstArrival && date < firstArrival) before -= qty;
+        qty = 0;
+      }
+      if (i <= horizon) series.push({date:date,qty:qty,arrivals:arr,demand:used});
+      if (used > 0 && qty < 1e-8) {
         if (!first) first = date;
-        if (i <= horizon) { if (!cur) cur = { start: date, end: date, days: 1 }; else { cur.end = date; cur.days++; } }
-      } else if (cur) { windows.push(cur); cur = null; }
+        if (i <= horizon) {
+          if (!cur) cur = {start:date,end:date,days:1};
+          else { cur.end=date; cur.days++; }
+        }
+      } else if (cur) { windows.push(cur); cur=null; }
+      if (i >= horizon && first && (!firstArrival || date >= firstArrival)) break;
     }
     if (cur) windows.push(cur);
-    return { daily: daily, hasDemand: daily > 0, series: series, windows: windows, first: first,
-      stockOutDays: windows.reduce(function (a, w) { return a + w.days; }, 0), gap: gap, pos: pos, avg: da,
-      exhaust: first, beyond: first && diffDays(TODAY, first) > horizon };
+    return {daily:da.forecast || 0, hasDemand:da.forecast > 0, series:series, windows:windows, first:first,
+      stockOutDays:windows.reduce(function (a,w) { return a+w.days; },0),gap:gap,gapBefore:before,pos:pos,avg:da,
+      exhaust:first,beyond:first && diffDays(TODAY,first)>horizon};
   }
 
   function recommendAll(state, sku) {
     var p = state.params, s = SKU[sku], tl = timelineAll(state, sku);
-    var pos = tl.pos, f = tl.hasDemand ? tl.daily : null, w = weights(state, sku);
+    var pos = tl.pos, f = tl.avg.forecast, w = weights(state, sku);
     var lw = 0;
     GROUPS.forEach(function (g) { lw += (w.weights[g] || 0) * LT[g].total; });
     var ov = state.overrides[sku] || {};
@@ -450,31 +422,29 @@
       coverDays: null, coverAll: null, leadTime: Math.round(lw), weights: w, target: null, ss: null,
       suggest: null, latestShip: null, arriveBy: null, urgency: "待核", reason: [], box: s ? s.box : null,
       lifecycle: ov.lifecycle || "待核", included: true, restored: tl.avg.restored || null };
-    if (!f) { r.reason.push("全仓无出库记录，日均待核"); return r; }
-    if (f <= 0) { r.urgency = "无需求"; r.reason.push("近 30 天全仓无出库"); return r; }
+    if (!active.length) { r.reason.push("无在发仓组"); return r; }
+    if (f === null) { r.reason.push("全仓无出库记录，日均待核"); return r; }
+    if (f <= 0) { r.urgency = "无需求"; r.reason.push("基线期间全仓无出库"); return r; }
     r.coverDays = r1(pos.avail / f);            // 可售天数（不含在途）
     r.coverAll = r1(pos.position / f);          // 含在途覆盖
-    r.ss = r1(f * p.pad);
-    r.target = r1(f * (lw + p.coverage + p.pad));
-    var raw = Math.max(0, r.target - pos.position);
-    r.gapBefore = 0;
-    if (tl.first && pos.nearest) {
-      tl.windows.forEach(function (wd) {
-        var a = wd.start > TODAY ? wd.start : TODAY, b = wd.end < pos.nearest ? wd.end : pos.nearest;
-        if (a <= b) r.gapBefore += (diffDays(a, b) + 1) * f;
-      });
-      if (r.gapBefore > 0) r.reason.push("首次断货 " + tl.first + " 早于最近到仓 " + pos.nearest + "，到仓前缺口约 " + Math.ceil(r.gapBefore));
-    }
+    var days = lw + p.coverage + p.pad;
+    var target = cumulative(tl.avg,days);
+    r.target = r1(target);
+    r.ss = r1(target-cumulative(tl.avg,days-p.pad));
+    var raw = Math.max(0,r.target-pos.position);
+    r.gapBefore = r1(tl.gapBefore);
+    if (r.gapBefore > 0) r.reason.push("首次到仓前缺口约 " + Math.ceil(r.gapBefore));
+    if (tl.avg.short) r.reason.push("齐货期样本不足，趋势系数 1");
+    if (tl.avg.season !== 1) r.reason.push("当日季节与节日系数 " + r2(tl.avg.season));
     r.suggest = ceilTo(Math.max(raw, r.gapBefore), (s && s.pack) || 1);
     if (tl.first) {
       r.latestShip = addDays(tl.first, -(Math.round(lw) + p.shipBuffer));
       r.arriveBy = addDays(r.latestShip, Math.round(lw));
-      var dOut = diffDays(TODAY, tl.first), dShip = diffDays(TODAY, r.latestShip);
-      r.urgency = dOut <= 0 ? "已进入断货窗口" : dShip < 0 ? "发运日已过" : dOut <= 30 ? "30 天内断货" : "正常";
-      if (tl.beyond) r.reason.push("推演窗口内不断货，但按当前日均预计 " + tl.first + " 售完（约 " + dOut + " 天后）。");
+      r.urgency = urgency(tl.first,r.latestShip);
+      if (tl.beyond) r.reason.push("预计售完日 " + tl.first);
     } else r.urgency = "窗口内不断";
     if (tl.avg.restored) {
-      r.reason.push("断货还原：全仓可售为 0，已用断货前 " + p.anchorWindow + " 天（" + tl.avg.restored.anchorStart + " ~ " + tl.avg.restored.from + "）日均 " + r1(tl.avg.restored.anchor) + " 替代近 30 天的 " + r1(tl.avg.restored.prev30) + "。");
+      r.reason.push("断货还原：全仓可售为 0，已用断货前 " + p.anchorWindow + " 天（" + tl.avg.restored.anchorStart + " ~ " + tl.avg.restored.from + "）日均 " + r1(tl.avg.restored.anchor) + " 替代基线日均  " + r1(tl.avg.restored.prev30) + "。");
     }
     r.reason.push("加权提前期 " + Math.round(lw) + " 天（" + w.source + "）");
     if (r.lifecycle === "清仓" || r.lifecycle === "停售") { r.urgency = "不适用"; r.suggest = null; r.reason.push("生命周期「" + r.lifecycle + "」不出建议"); }
@@ -489,7 +459,7 @@
     Object.keys(SKU).forEach(function (k) {
       var x = SKU[k];
       if (x === s) return;
-      if (x.fam !== s.fam || x.pack !== s.pack || x.color !== s.color) return;
+      if (x.categoryId !== s.categoryId || x.fam !== s.fam || x.pack !== s.pack || x.color !== s.color) return;
       var h = parseInt((x.hook || "").replace(/[^0-9]/g, "")) || 0;
       if (h > bestHook) { bestHook = h; best = k; }
     });
@@ -505,13 +475,18 @@
     GROUPS.forEach(function (g) {
       var w = recAll.weights.weights[g] || 0;
       var pos = position(state, recAll.sku, g);
-      out.rows.push({ group: g, weight: w, suggest: recAll.suggest ? Math.round(recAll.suggest * w) : 0, avail: pos.avail, inTransit: pos.inTransit, leadTime: LT[g].total, position: pos.position });
+      out.rows.push({ group: g, weight: w, suggest: Math.floor(out.total * w), avail: pos.avail, inTransit: pos.inTransit, leadTime: LT[g].total, position: pos.position });
     });
+    var left = out.total - out.rows.reduce(function (n,r) { return n+r.suggest; },0);
+    function remainder(r) { return out.total*r.weight-r.suggest; }
+    out.rows.filter(function (r) { return r.weight > 0; })
+      .sort(function (a,b) { return remainder(b)-remainder(a); })
+      .slice(0,left).forEach(function (r) { r.suggest++; });
     return out;
   }
 
   window.PanguEngine = {
-    D: D, TODAY: TODAY, GROUPS: GROUPS, SKU: SKU, LT: LT, BATCHES: BATCHES,
+    D: D, COMPLETE: COMPLETE, demand:demand, TODAY: TODAY, GROUPS: GROUPS, SKU: SKU, LT: LT, BATCHES: BATCHES,
     addDays: addDays, diffDays: diffDays, toISO: toISO, parseISO: parseISO, wd: wd, r1: r1, r2: r2, ceilTo: ceilTo,
     dailyAvg: dailyAvg, position: position, timeline: timeline, recommend: recommend,
     consolidation: consolidation, crossCheck: crossCheck, totals: totals,

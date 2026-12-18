@@ -33,13 +33,17 @@ func workerKey() ed25519.PublicKey {
 	return k
 }
 
+func sameOriginRequest(r *http.Request) bool {
+	return r.Header.Get("Origin") == "https://"+r.Host && r.Header.Get("X-Restock-Request") == "1" && r.Header.Get("Sec-Fetch-Site") != "cross-site"
+}
+
 func (s *server) refresh(w http.ResponseWriter, r *http.Request, admin bool) {
 	if !admin || len(workerKey()) == 0 {
 		problem(w, 403, "无更新权限")
 		return
 	}
 	if r.Method == "POST" {
-		if r.Header.Get("Origin") != "https://"+r.Host || r.Header.Get("X-Restock-Request") != "1" || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+		if !sameOriginRequest(r) {
 			problem(w, 403, "请求来源无效")
 			return
 		}

@@ -67,11 +67,21 @@
     var tp = cfg.transferPolicy || {};
     var stopped = tp.stoppedGroups || [];
     var targets = tp.targets || [];
-    defaults.atlantaOff = stopped.length ? 1 : 0;
-    targets.forEach(function (t, i) {
-      if (i === 0) defaults.splitEast = t.ratio;
-      if (i === 1) defaults.splitHouston = t.ratio;
-    });
+    targets.forEach(function (t, i) { defaults["split" + i] = t.ratio; });
+
+    // Only dates complete in every warehouse can enter share and trend windows.
+    var fetched = ((s.meta || {}).sources || []).find(function (x) { return x.code === "oms.outbound"; });
+    var at = new Date((fetched && fetched.fetchedAt) || (s.meta || {}).generatedAt);
+    var localToday = s.date;
+    if (isFinite(at.getTime())) {
+      new Set((cfg.warehouses || []).map(function (w) { return w.timezone; })).forEach(function (zone) {
+        if (!zone) return;
+        try {
+          var day = new Intl.DateTimeFormat("sv-SE", {timeZone:zone}).format(at);
+          if (day < localToday) localToday = day;
+        } catch (_) { /* Unknown source time zone: retain snapshot cutoff. */ }
+      });
+    }
 
     var boxById = {};
     (s.boxSpecs || []).forEach(function (b) { boxById[b.id] = b; });
@@ -108,6 +118,7 @@
       return {
         sku: x.sku,
         name: x.name || "",
+        categoryId: x.categoryId,
         cat: catName[x.categoryId] || x.categoryId,
         pack: x.pack,
         color: x.color || "",
@@ -203,12 +214,16 @@
         module: "Pangu 备货系统",
         version: "v1.3",
         builtAt: localDate(meta.generatedAt || ""),
-        today: s.date,
+        today: s.date, localToday: localToday,
         sources: sources
       },
       categoryOrder: (cfg.categories || []).slice().sort(function(a,b) {
         return (a.order || 0) - (b.order || 0);
       }).map(function(c) { return c.name; }),
+      categories: cfg.categories || [],
+      seasonFactors: cfg.seasonFactors || [],
+      stopped: Array.from(new Set(stopped.concat(groups.filter(function(g) { return g.stopShip; }).map(function(g) { return g.key; })))),
+      targets: targets,
       groups: groupsLegacy,
       leadTime: leadTime,
       defaults: defaults,
@@ -276,12 +291,14 @@
     var url = "api/state" + (cacheBust ? "?t=" + Date.now() : "");
     return fetch(url, { cache: "no-store", credentials: "same-origin" }).then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
+      window.canPublishForecast = r.headers.get("X-Restock-Forecast") === "1";
       canRefresh = r.headers.get("X-Restock-Refresh") === "1";
       window.canSimulate = r.headers.get("X-Restock-Simulate") === "1";
       return r.json();
     }).then(function (st) {
       if (!st || !st.dataset) throw new Error("暂无数据截面");
       window.PANGU_DATA = fromState(st.dataset);
+      window.PANGU_DATA.forecast = st.forecast || {version:0, starts:[], periods:[]};
       return st;
     });
   }
