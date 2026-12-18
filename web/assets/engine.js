@@ -397,7 +397,7 @@
       model = null;
       factor = calendar(state,cat,null);
     }
-    return {ok:true, model:model, base:base, trend:trend, normal:base*trend, season:factor(TODAY), factor:factor,
+    return {ok:true, model:model, baselineEnd:baselineEnd, base:base, trend:trend, normal:base*trend, season:factor(TODAY), factor:factor,
       forecast:base*trend*factor(TODAY), samples:total, lastSale:lastSale, byDate:byDate,
       last7:last,prev7:prev, manual:fixed, short:short, restored:restored, cutoff:CUTOFF};
   }
@@ -462,7 +462,7 @@
     var ov = state.overrides[sku] || {};
     var r = { sku: sku, group: "全仓", daily: f, avail: pos.avail, lock: pos.lock, inTransit: pos.inTransit,
       position: pos.position, nearest: pos.nearest, first: tl.first, beyond: tl.beyond, windows: tl.windows,
-      coverDays: null, coverAll: null, leadTime: Math.round(lw), weights: w, target: null, ss: null,
+      coverDays: null, coverAll: null, leadTime: Math.round(lw), weightedDays: lw, weights: w, target: null, ss: null,
       suggest: null, latestShip: null, arriveBy: null, urgency: "待核", reason: [], box: s ? s.box : null,
       lifecycle: ov.lifecycle || "待核", included: true, restored: tl.avg.restored || null };
     if (!active.length) { r.reason.push("无在发仓组"); return r; }

@@ -10,7 +10,7 @@
   var E = window.PanguEngine, D = E.D;
   var GROUPS = E.GROUPS;
   var canSimulate = location.protocol === "file:" || window.canSimulate === true;
-  var TABS = ["overview", "detail", "sales", "shop", "plan", "data", "params"];
+  var TABS = ["overview", "detail", "sales", "shop", "plan", "data", "params", "algorithm"];
   var CAT_ORDER = Array.from(new Set((D.categoryOrder || []).concat(
     D.skus.map(function (x) { return x.cat; })
   )));
@@ -169,7 +169,7 @@
       '　海运 ' + s.vessels + ' 柜　采购发运证据 ' + s.purchaseEntries + ' 条</div>';
   }
   function renderTabBar() {
-    $("#tabs").innerHTML = [["overview", "可售总览"], ["detail", "单 SKU 详情"], ["sales", "销量与预测"], ["shop", "店铺与平台"], ["plan", "备货建议"], ["data", "数据源与核对"], ["params", "映射与参数中心"]]
+    $("#tabs").innerHTML = [["overview", "可售总览"], ["detail", "单 SKU 详情"], ["sales", "销量与预测"], ["shop", "店铺与平台"], ["plan", "备货建议"], ["data", "数据源与核对"], ["params", "映射与参数中心"], ["algorithm", "算法说明"]]
       .map(function (t) { return '<button class="tab' + (STATE.tab === t[0] ? " on" : "") + '" data-action="tab" data-value="' + t[0] + '">' + t[1] + "</button>"; }).join("");
   }
 
@@ -614,18 +614,27 @@
     toast("已导出 " + (rows.length - 1) + " 行（全仓口径）");
   }
 
+  function keepActiveTabVisible() {
+    var active = $("#tabs .on"), tabs = $("#tabs");
+    if (active && tabs.scrollWidth > tabs.clientWidth) {
+      tabs.scrollLeft += active.getBoundingClientRect().left - tabs.getBoundingClientRect().left - (tabs.clientWidth-active.offsetWidth)/2;
+    }
+  }
+  listen(window, "resize", keepActiveTabVisible);
   function setTab(v) { STATE.tab = v; try { location.hash = v; } catch (e) { } render(false); }
   function render(keepScroll) {
     var keep = keepScroll !== false;
     var keepY = keep ? (window.scrollY || 0) : 0;
     var wraps = keep ? Array.prototype.map.call(document.querySelectorAll("#view .tablewrap"), function (w) { return w.scrollTop; }) : [];
     renderTabBar();
+    keepActiveTabVisible();
     if (STATE.tab === "overview") vOverview();
     else if (STATE.tab === "detail") vDetail();
     else if (STATE.tab === "sales") vSales();
     else if (STATE.tab === "shop") vShop();
     else if (STATE.tab === "plan") vPlan();
     else if (STATE.tab === "data") vData();
+    else if (STATE.tab === "algorithm") window.renderAlgorithm($("#view"), E, STATE, esc, canSimulate);
     else {
       vParams();
       if (!canSimulate) {

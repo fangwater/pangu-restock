@@ -236,7 +236,7 @@ OMS API ──lx_fetch.py──▶ raw JSON/JSONL
                                                    ▼
                          PostgreSQL pangu_restock ──▶ GET /restock/api/state ──▶ web/assets/boot.js
                                                    │
-                                      web/assets/engine.js + app.js（7 个页面）
+                                      web/assets/engine.js + app.js + algorithm.js（8 个页面）
 
 本地双击 index.html：boot.js 读 assets/data.js
 线上 /restock/：boot.js 读 api/state，适配为本地数据结构；「更新数据」按钮重新拉取最新 state
