@@ -286,7 +286,7 @@
     b.disabled = !!on;
     b.textContent = on ? "更新中…" : "更新数据";
   }
-  function fetchOnlineState(cacheBust) {
+  function fetchOnlineState(cacheBust, passive) {
     if (typeof fetch !== "function") return Promise.reject(new Error("浏览器不支持 fetch"));
     var url = "api/state" + (cacheBust ? "?t=" + Date.now() : "");
     return fetch(url, { cache: "no-store", credentials: "same-origin" }).then(function (r) {
@@ -297,7 +297,10 @@
       return r.json();
     }).then(function (st) {
       if (!st || !st.dataset) throw new Error("暂无数据截面");
+      if (passive && window.restockEditing?.()) return null;
       window.PANGU_DATA = fromState(st.dataset);
+      window.PANGU_DATA.id = st.id;
+      window.PANGU_DATA.model = st.model || null;
       window.PANGU_DATA.forecast = st.forecast || {version:0, starts:[], periods:[]};
       return st;
     });
@@ -333,13 +336,29 @@
     }
     throw new Error("等待服务器超时");
   }
-  function refresh() {
+  // Re-read published data without triggering another OMS job. Keep drafts,
+  // parameter trials and focused fields intact during background updates.
+  async function checkVersion() {
+    var data = window.PANGU_DATA;
+    if (updating || !data || document.hidden || window.restockEditing?.()) return;
+    try {
+      var res = await fetch("api/state/version", {cache:"no-store"});
+      if (!res.ok) return;
+      var v = await res.json();
+      if (updating || data !== window.PANGU_DATA || window.restockEditing?.()) return;
+      if (data.id === v.id && data.forecast.version === v.version && !!data.model === v.ready) return;
+      refresh(true);
+    } catch (_) { /* Keep the displayed snapshot and retry at the next poll. */ }
+  }
+  function refresh(passive) {
+    passive = passive === true;
     if (updating) return;
     updating = true;
     setBusy(true);
     setStatus("数据更新中…", "updating");
     var fetchFn = MODE === "local" ? fetchLocalDataState : fetchOnlineState;
-    refreshSource().then(function () { return fetchFn(true); }).then(function () {
+    (passive ? Promise.resolve() : refreshSource()).then(function () { return fetchFn(true,passive); }).then(function (st) {
+      if (passive && !st) { updating=false; setBusy(false); setStatus("有新数据",""); return; }
       var scroll = window.scrollY;
       startApp(function () {
         updating = false;
@@ -357,8 +376,12 @@
     var btn = document.getElementById("updateBtn");
     if (btn) btn.addEventListener("click", refresh);
     loadInitial();
+    if (MODE === "online") {
+      setInterval(checkVersion,30000);
+      document.addEventListener("visibilitychange",checkVersion);
+    }
   }
 
-  window.PanguBoot = { fromState: fromState, refresh: refresh };
+  window.PanguBoot = { fromState: fromState, refresh: refresh, checkVersion: checkVersion };
   if (typeof document !== "undefined" && document.getElementById("view")) boot();
 })();

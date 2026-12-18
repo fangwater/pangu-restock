@@ -231,3 +231,6 @@ table.grid tr.rowlink { cursor: pointer; }
 .forecast-axis span:first-child { transform:none; }
 .forecast-dirty { color:var(--warn); font-size:12px; }
 @media (max-width: 800px) { .forecast-axis span:not(:first-child):not(:last-child) { display:none; } }
+.forecast-model { border-bottom:1px solid var(--line); padding:6px 0 10px; }
+.forecast-model b { color:var(--accent); }
+.forecast-model .note { margin-top:3px; }

@@ -14,7 +14,7 @@ import (
 	"unicode/utf8"
 )
 
-const schema = forecastSchema + `
+const schema = modelSchema + forecastSchema + `
 CREATE TABLE IF NOT EXISTS restock_snapshots (
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
  date date NOT NULL, version integer NOT NULL, sha256 text NOT NULL,
@@ -40,12 +40,16 @@ CREATE TABLE IF NOT EXISTS restock_files (
 func (s *server) state(w http.ResponseWriter, r *http.Request) {
 	var raw []byte
 	extra := ""
+	var args []any
 	if r.URL.Path == "/api/state" {
-		extra = `, 'forecast', (SELECT rules || jsonb_build_object('version',version) FROM restock_forecast WHERE id=1)`
+		extra = `, 'forecast', (SELECT rules || jsonb_build_object('version',version) FROM restock_forecast WHERE id=1),
+        'model',(SELECT m.result FROM restock_model m JOIN restock_forecast f ON m.rules_version=f.version
+        WHERE m.snapshot_id=st.current_id AND m.revision=$1)`
+		args = []any{revision}
 	}
 	err := s.db.QueryRowContext(r.Context(), `SELECT json_build_object('id',coalesce(d.id,0),'version',st.version,
  'date',d.date,'sha256',d.sha256,'dataset',d.payload`+extra+`)
- FROM restock_state st LEFT JOIN restock_snapshots d ON d.id=st.current_id WHERE st.id=1`).Scan(&raw)
+ FROM restock_state st LEFT JOIN restock_snapshots d ON d.id=st.current_id WHERE st.id=1`, args...).Scan(&raw)
 	if err != nil {
 		failure(w, err)
 		return

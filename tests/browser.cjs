@@ -12,6 +12,7 @@ const base = 'https://restock.test/restock/';
     const errors = [];
     page.on('pageerror', err => errors.push(err));
     let admin = false, saves = 0, forecast = {version:0,starts:[],periods:[]};
+    let model = null;
     let dataset = null, simulate = false, jobState = 'done', jobs = 0;
     await page.route('**/*', route => {
       const url = route.request().url().split('?')[0];
@@ -31,7 +32,8 @@ const base = 'https://restock.test/restock/';
         forecast = {...data,version:++saves};
         return route.fulfill({json:{version:saves}});
       }
-      if (url === base+'api/state') return route.fulfill({headers:{"X-Restock-Forecast":admin?"1":"0","X-Restock-Refresh":simulate?"1":"0","X-Restock-Simulate":simulate?"1":"0"},json:{forecast,dataset,id:1,date:dataset?.date,version:1,sha256:'abcd1234'}});
+      if (url === base+'api/state/version') return route.fulfill({json:{id:1,version:forecast.version,ready:!!model}});
+      if (url === base+'api/state') return route.fulfill({headers:{"X-Restock-Forecast":admin?"1":"0","X-Restock-Refresh":simulate?"1":"0","X-Restock-Simulate":simulate?"1":"0"},json:{forecast,dataset,model,id:1,date:dataset?.date,version:1,sha256:'abcd1234'}});
       const file = url.slice(base.length) || 'index.html';
       assert(['index.html','assets/boot.js','assets/forecast.js','assets/us-holidays.json','assets/engine.js','assets/app.js','assets/styles.css'].includes(file));
       return route.fulfill({path:'web/'+file});
@@ -109,6 +111,17 @@ const base = 'https://restock.test/restock/';
     assert.equal(await page.locator('[data-since]').inputValue(),'2026-12-02');
     assert.equal(await page.locator('[data-field=factor]').inputValue(),'0.9');
     assert.equal(saves,1);
+    model={local:"2026-12-15",priorDays:14,categories:[{categoryId:"cat-a",trend:1.1,
+      trainedThrough:"2026-12-07",historyDays:80,curve:Array(731).fill(1.1),observed:7,
+      actual:600,expected:700,prior:1,priorVolume:1400,effective:0.95238,event:null,through:"2026-12-14"}]};
+    await page.locator('[data-field=factor]').fill('0.75');
+    await page.evaluate(()=>window.PanguBoot.checkVersion());
+    assert.equal(await page.locator('[data-field=factor]').inputValue(),'0.75');
+    await command('reset').click();
+    await page.evaluate(()=>window.PanguBoot.checkVersion());
+    await page.getByText('Prophet · 常态　先验 1.000 → 有效系数 0.952').waitFor();
+    assert.equal(jobs,1);
+    assert.equal(await page.locator('[data-field=factor]').inputValue(),'0.9');
     await page.setViewportSize({width:375,height:780});
     assert(await page.evaluate(()=>document.body.scrollWidth<=innerWidth));
     jobState = 'failed';

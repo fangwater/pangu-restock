@@ -98,23 +98,59 @@
       forecast: all.forecast * share, share: share });
   }
 
-  function calendar(state, category) {
+  var fitted = new Map((D.model?.categories || []).map(function (m) { return [m.categoryId,m]; }));
+
+  function periodAt(rules,category,date) {
+    var common = null;
+    for (var p of rules.periods) {
+      if (date < p.start || date > p.end) continue;
+      if (p.categoryId === category) return p;
+      if (!p.categoryId) common = p;
+    }
+    return common;
+  }
+
+  function correction(model,period) {
+    if (!model || !model.expected) return period ? period.factor : 1;
+    var event = model.event;
+    if (!period) return event ? 1 : model.effective;
+    if (!event || event.categoryId !== period.categoryId || event.start !== period.start || event.end !== period.end) return period.factor;
+    if (period.factor === event.factor) return model.effective;
+    // Preview a new prior on the identical observation window.
+    var k = model.priorVolume;
+    return Math.min(10,Math.max(0.01,(k * period.factor + model.actual)/(k + model.expected)));
+  }
+
+  function calendar(state, category, model) {
     var monthly = (D.seasonFactors || []).filter(function (x) { return x.categoryId === category; });
-    var periods = (state.rules || D.forecast).periods.filter(function (x) { return !x.categoryId || x.categoryId === category; });
-    if (!monthly.length && !periods.length) return function () { return 1; };
-    // A category override replaces a global event. Never compound two events.
-    periods.sort(function (a, b) { return Number(!!b.categoryId) - Number(!!a.categoryId); });
+    var rules = state.rules || D.forecast;
+    if (!monthly.length && !rules.periods.length && !model?.expected) return function () { return 1; };
+    var current = model && periodAt(rules,category,D.model.local);
     return function (date) {
       var month = Number(date.slice(5,7));
       var m = monthly.find(function (v) { return v.month === month; });
-      var p = periods.find(function (v) { return v.start <= date && date <= v.end; });
-      return (m ? m.factor : 1) * (p ? p.factor : 1);
+      var p = periodAt(rules,category,date);
+      var multiplier = p ? p.factor : 1;
+      // Only the active interval uses its posterior. Without an event,
+      // recent evidence adjusts the near-term (one week) neutral prior.
+      if (model && date >= TODAY && p === current && (p || date < future(7))) {
+        multiplier = correction(model,p);
+      }
+      return (m ? m.factor : 1) * multiplier;
     };
   }
 
   var dates = [];
   function future(i) { return dates[i] || (dates[i] = addDays(TODAY,i)); }
-  function demand(da, date) { return da.normal ? da.normal * da.factor(date) : 0; }
+  var dayOffsets = new Map();
+  function demand(da, date) {
+    if (!da.normal) return 0;
+    if (!da.model) return da.normal * da.factor(date);
+    if (!dayOffsets.has(date)) dayOffsets.set(date,diffDays(TODAY,date));
+    var i = dayOffsets.get(date), curve = da.model.curve;
+    if (i >= curve.length) i -= 7 * Math.ceil((i - curve.length + 1) / 7);
+    return da.base * (curve[i] ?? da.trend) * da.factor(date);
+  }
 
   // Weighted lead times can include a fraction of the last day.
   function cumulative(da, days) {
@@ -327,7 +363,10 @@
     var manual = state.manual["ALL|" + sku];
     var fixed = manual !== undefined && manual !== null && manual !== "";
     if (!lastSale && !fixed) return {ok:false,forecast:null,base:null,trend:1,samples:0,reason:"全仓无出库"};
-    var factor = calendar(state, cat);
+    var model = fixed ? null : fitted.get(cat);
+    var factor = calendar(state, cat,model);
+    // Hold current event data out of the SKU baseline as well as the fit.
+    var baselineEnd = model ? model.trainedThrough : CUTOFF;
     // Normalize historical exposure so a seasonal dip is not applied twice.
     function average(end, days) {
       var quantity = 0, exposure = 0;
@@ -338,12 +377,14 @@
       }
       return quantity / exposure;
     }
-    var base = fixed ? +manual : average(CUTOFF, win);
+    var base = fixed ? +manual : average(baselineEnd, win);
     var n = p.trendWindow, last = average(CUTOFF,n), prev = average(addDays(CUTOFF,-n),n);
     var start = since(state,cat);
     var short = !!start && start > addDays(CUTOFF,1-Math.max(win,2*n));
     var trend = 1, restored = null;
-    if (!fixed && !short && base >= p.minDailyForTrend && prev > 0) {
+    if (model) {
+      trend = model.trend;
+    } else if (!fixed && !short && base >= p.minDailyForTrend && prev > 0) {
       var cap = p.trendCapPct / 100;
       trend = Math.min(1+cap,Math.max(1-cap,last/prev));
     }
@@ -353,8 +394,10 @@
         anchorStart:addDays(lastSale,1-p.anchorWindow),prev30:base};
       base = anchor;
       trend = 1;
+      model = null;
+      factor = calendar(state,cat,null);
     }
-    return {ok:true, base:base, trend:trend, normal:base*trend, season:factor(TODAY), factor:factor,
+    return {ok:true, model:model, base:base, trend:trend, normal:base*trend, season:factor(TODAY), factor:factor,
       forecast:base*trend*factor(TODAY), samples:total, lastSale:lastSale, byDate:byDate,
       last7:last,prev7:prev, manual:fixed, short:short, restored:restored, cutoff:CUTOFF};
   }
@@ -434,6 +477,7 @@
     var raw = Math.max(0,r.target-pos.position);
     r.gapBefore = r1(tl.gapBefore);
     if (r.gapBefore > 0) r.reason.push("首次到仓前缺口约 " + Math.ceil(r.gapBefore));
+    if (tl.avg.model) r.reason.push("Prophet 全美类目趋势 × 周内出库节奏 · 拟合至 " + tl.avg.model.trainedThrough);
     if (tl.avg.short) r.reason.push("齐货期样本不足，趋势系数 1");
     if (tl.avg.season !== 1) r.reason.push("当日季节与节日系数 " + r2(tl.avg.season));
     r.suggest = ceilTo(Math.max(raw, r.gapBefore), (s && s.pack) || 1);
@@ -486,6 +530,7 @@
   }
 
   window.PanguEngine = {
+    clearModel:function () { fitted.clear(); }, model:function (cat) { return fitted.get(cat); }, correction:correction, periodAt:periodAt,
     D: D, COMPLETE: COMPLETE, demand:demand, TODAY: TODAY, GROUPS: GROUPS, SKU: SKU, LT: LT, BATCHES: BATCHES,
     addDays: addDays, diffDays: diffDays, toISO: toISO, parseISO: parseISO, wd: wd, r1: r1, r2: r2, ceilTo: ceilTo,
     dailyAvg: dailyAvg, position: position, timeline: timeline, recommend: recommend,

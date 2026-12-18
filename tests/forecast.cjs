@@ -75,3 +75,22 @@ state.manual['ALL|'+sku]=20;
 close(E.dailyAvgAll(state,sku).forecast,24);
 close(E.demand(E.dailyAvgAll(state,sku),'2027-01-01'),20);
 console.log('Forecast: availability, US baseline, calendar, rollover, stock, allocation passed');
+
+// The category curve already includes trend. It must not be multiplied twice.
+data.seasonFactors=[];
+state.manual={};
+const activeEvent = {...period,start:day(13),end:day(18),factor:.8};
+state.rules.periods=[activeEvent];
+data.model={local:day(15),categories:[{categoryId:cat,trainedThrough:day(12),trend:1.2,
+  curve:[1.4,1.1,1,1.3],event:activeEvent,actual:20,expected:20,priorVolume:140,effective:.825}]};
+load('engine');
+const P=context.window.PanguEngine;
+const fit=P.dailyAvgAll(state,sku);
+close(fit.forecast,10*1.2*.825);
+close(P.demand(fit,day(16)),10*1.4*.825);
+close(P.demand(fit,day(19)),13);
+close(P.recommendAll(state,sku).target,41.9);
+close(groups.reduce((n,g)=>n+P.demand(P.dailyAvg(state,sku,g),day(16)),0),10*1.4*.825);
+close(P.correction(fit.model,{...activeEvent,factor:.9}),.9125);
+close(P.correction(fit.model,{...activeEvent,start:day(14)}),.8);
+console.log('Prophet curve, posterior, preview, recovery and warehouse conservation passed');

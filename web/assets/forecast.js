@@ -4,6 +4,7 @@ window.forecastPanel = function (E, state, canSimulate, esc, fmt, pct, render, t
   const D = E.D;
   let draft = structuredClone(D.forecast);
   let category = draft.starts[0]?.categoryId || draft.periods[0]?.categoryId || "";
+  if (window.restockCategory === "" || D.categories.some(c => c.id === window.restockCategory)) category = window.restockCategory;
   let saving = false;
   let calendar;
   const canPublish = window.canPublishForecast;
@@ -26,6 +27,29 @@ window.forecastPanel = function (E, state, canSimulate, esc, fmt, pct, render, t
         return "同一范围的调整时段不能重叠";
     }
     return "";
+  }
+
+  function modelStatus() {
+    if (!D.model) return "Prophet 结果暂不可用 · 当前按完整周估算";
+    const count = D.model.categories.length;
+    if (!category) return "Prophet · " + count + " 个类目已拟合 · 其余类目按完整周估算";
+    const model = E.model(category);
+    if (!model) return "Prophet 无有效拟合 · 当前按完整周估算";
+    const period = E.periodAt(draft,category,D.model.local);
+    const prior = period?.factor ?? 1;
+    const effective = E.correction(model,period);
+    const comparable = period?.categoryId === model.event?.categoryId &&
+      period?.start === model.event?.start && period?.end === model.event?.end;
+    const label = period ? esc(period.name) : "常态";
+    const evidence = comparable && model.expected > 0
+      ? "实际 " + fmt(model.actual) + " / 常态预计 " + fmt(model.expected) + " 套 · " + model.observed +
+        " 日" + (model.partial ? "（含当日同时间进度）" : "（完整日）") + " · 截至 " + esc(model.through)
+      : comparable ? "暂无可比样本" : "时段已更改 · 保存后重新拟合";
+    const score = model.backtest;
+    const test = score ? " · 14 天回测 WAPE " + pct(score.prophet) + " · 近四周同星期均值 " + pct(score.weekday) : "";
+    return `<b>Prophet · ${label}　先验 ${prior.toFixed(3)} → 有效系数 ${effective.toFixed(3)}</b>
+      <div class="note">先验权重 ${D.model.priorDays} 天 · ${evidence}</div>
+      <div class="note">全美类目拟合 ${model.historyDays} 天 · 截至 ${esc(model.trainedThrough)}${test}</div>`;
   }
 
   function preview(box) {
@@ -62,7 +86,7 @@ window.forecastPanel = function (E, state, canSimulate, esc, fmt, pct, render, t
     const share = codes.length && category ? E.weights({...state,rules:draft},codes[0]) : null;
     const weights = share && share.pooled && initial() && initial().start > E.addDays(E.COMPLETE,1-state.params.demandWindow)
       ? esc(share.source) + " · " + E.GROUPS.filter(g => !D.stopped.includes(g)).map(g => esc(g)+" "+pct(share.weights[g])).join("　") : "";
-    box.innerHTML = `<div class="forecast-summary"><b>${days} 天需求　${fmt(before.total)} → ${fmt(after.total)} 套</b>
+    box.innerHTML = `<div class="forecast-model">${modelStatus()}</div><div class="forecast-summary"><b>${days} 天需求　${fmt(before.total)} → ${fmt(after.total)} 套</b>
       <b>建议备货　${fmt(before.suggested)} → ${fmt(after.suggested)} 套</b>
       <span class="muted">虚线为无时段调整，实线为调整后</span></div>
       <div class="forecast-plot"><div class="forecast-scale"><span>${E.r1(max)}</span><span>${E.r1(max/2)}</span><span>0</span></div>
@@ -83,7 +107,7 @@ window.forecastPanel = function (E, state, canSimulate, esc, fmt, pct, render, t
       <label>时段<input class="select" data-field="name" maxlength="60" value="${esc(p.name)}"></label>
       <label>开始<input class="select" data-field="start" type="date" value="${esc(p.start)}"></label>
       <label>结束<input class="select" data-field="end" type="date" value="${esc(p.end)}"></label>
-      <label>系数<input class="num" type="number" min=".01" max="10" step=".01" data-field="factor" value="${p.factor}"></label>
+      <label>先验系数<input class="num" type="number" min=".01" max="10" step=".01" data-field="factor" value="${p.factor}"></label>
       <input aria-label="系数滑块" type="range" min=".01" max="${Math.max(2,p.factor)}" step=".01" value="${p.factor}">
       <output>${change(p.factor)}</output>
       ${canSimulate && !global ? '<button class="btn small" data-command="remove">删除</button>' : ""}
@@ -103,8 +127,8 @@ window.forecastPanel = function (E, state, canSimulate, esc, fmt, pct, render, t
         ${category ? `<label>齐货起始日<input type="date" class="select" data-since value="${esc(initial()?.start)}" max="${E.TODAY}" ${canSimulate && !saving ? "" : "disabled"}></label>` : ""}
         ${canSimulate ? `<select aria-label="美国节假日" class="select" data-holiday><option value="">自定义时段</option></select>
           <button class="btn small" data-command="add">新增时段</button>` : ""}</div>
-        <fieldset class="forecast-periods" ${canSimulate && !saving ? "" : "disabled"}>${rows || '<span class="muted">无时段调整 · 系数 1.00</span>'}</fieldset>
-        <p class="note">当日需求 = 全美基线 × 趋势 × 月系数 × 时段系数。类目时段优先于全部类目，结束次日恢复。${monthly.map(m => m.month+" 月 × "+m.factor).join("　")}</p>
+        <fieldset class="forecast-periods" ${canSimulate && !saving ? "" : "disabled"}>${rows || '<span class="muted">无时段调整 · 先验 1.00</span>'}</fieldset>
+        <p class="note">逐日需求 = 全美基线 × 趋势 × 周内因子 × 月系数 × 有效系数。类目时段优先于全部类目，结束次日恢复。${monthly.map(m => m.month+" 月 × "+m.factor).join("　")}</p>
         <p class="note">分仓按截至 ${E.COMPLETE} 的 ${state.params.demandWindow} 天出库占比。齐货期不足时使用齐货后的类目占比，截至 ${E.CUTOFF} 齐货不足 ${Math.max(state.params.demandWindow,2*state.params.trendWindow)} 天，趋势取 1。</p>
         <div class="forecast-preview"></div>
         ${canSimulate ? `<div class="forecast-row"><button class="btn small" data-command="trial">应用试算</button>
@@ -125,7 +149,7 @@ window.forecastPanel = function (E, state, canSimulate, esc, fmt, pct, render, t
     }
     root.addEventListener("change", e => {
       const t = e.target;
-      if (t.hasAttribute("data-scope")) { category=t.value; draw(); }
+      if (t.hasAttribute("data-scope")) { category=window.restockCategory=t.value; draw(); }
       if (canSimulate && t.hasAttribute("data-since")) {
         if (!t.checkValidity()) { toast("齐货起始日不能晚于截面日期",true); draw(); return; }
         draft.starts = draft.starts.filter(x => x.categoryId !== category);
@@ -177,6 +201,8 @@ window.forecastPanel = function (E, state, canSimulate, esc, fmt, pct, render, t
           if (!res.ok || !Number.isInteger(data.version)) throw new Error(data.error || "HTTP "+res.status);
           draft.version=data.version;
           D.forecast=state.rules=structuredClone(draft);
+          D.model=null;
+          E.clearModel();
           toast("预测设置已保存");
         } catch (err) { toast("保存失败："+err.message,true); }
         finally { saving=false; if (D === window.PANGU_DATA) render(); }
@@ -184,5 +210,5 @@ window.forecastPanel = function (E, state, canSimulate, esc, fmt, pct, render, t
     });
     draw();
   }
-  return {mount};
+  return {mount, busy:()=>saving || state.rules !== D.forecast || JSON.stringify(draft)!==JSON.stringify(state.rules)};
 };

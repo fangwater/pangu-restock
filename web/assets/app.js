@@ -28,6 +28,9 @@
   };
 
   var forecast = window.forecastPanel(E, STATE, canSimulate, esc, fmt, pct, render, toast);
+  window.restockEditing = function () {
+    return forecast.busy() || STATE.log.length > 0 || !!document.activeElement?.matches("input,select,textarea");
+  };
   function $(s, r) { return (r || document).querySelector(s); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function fmt(n) { if (n === null || n === undefined || isNaN(n)) return "—"; return Math.round(n).toLocaleString("en-US"); }
@@ -410,7 +413,7 @@
         '<td class="n"><b>' + fmt1(a.forecast) + "</b></td>" +
         '<td class="n">' + (a.forecast > 0 ? fmt1(pa.avail / a.forecast) : "—") + "</td>" +
         per.map(function (v) { return '<td class="n muted">' + (v ? fmtD(v) : "—") + "</td>"; }).join("") +
-        '<td><span class="tag ok">已计算</span></td></tr>';
+        '<td><span class="tag ok">' + (a.model ? "Prophet" : a.restored ? "断货还原" : a.manual ? "手工" : "完整周") + "</span></td></tr>";
     }).join("");
 
     $("#view").innerHTML = banners() +
@@ -421,11 +424,11 @@
       '<div class="cols"><div class="card"><div class="card-hd"><h2>逐日出库（全仓）</h2><span class="muted">按仓本地时区归日 · 已出库单 · 鼠标悬停看当日</span></div>' + lineChart(series, { label: "出库", weekday: true }) +
       '<p class="note">周六≈0、周日低、周一承接周末订单形成峰值；日均用「周总量 ÷ 7」，不剔除任何一天。</p></div>' +
       '<div class="side"><div class="card"><div class="card-hd"><h2>周内形态</h2></div>' + barChart(wk) + '<p class="note">校验归日时区用。</p></div></div></div>' +
-      '<div class="card"><div class="card-hd"><h2>SKU 需求速率（全仓合计 → 分仓结构）</h2><span class="muted">基线 ' + STATE.params.demandWindow + " 天 · 趋势 " + STATE.params.trendWindow + " 天 · 封顶 ±" + STATE.params.trendCapPct + "%</span></div>" +
+      '<div class="card"><div class="card-hd"><h2>SKU 需求速率（全仓合计 → 分仓结构）</h2><span class="muted">基线 ' + STATE.params.demandWindow + " 天 · 备用趋势 " + STATE.params.trendWindow + " 天 · 封顶 ±" + STATE.params.trendCapPct + "%</span></div>" +
       '<div class="tablewrap tall"><table class="grid"><thead><tr><th>SKU</th><th class="n">累计出库</th><th class="n">基线日均</th><th class="n">趋势</th><th class="n">全美预测日均</th><th class="n">库存可用天数</th>' +
       GROUPS.map(function (g) { return '<th class="n">' + g + "</th>"; }).join("") + "<th>状态</th></tr></thead><tbody>" + rows + "</tbody></table></div>" +
       (hidden ? '<p class="note">已隐藏 ' + hidden + " 个近两个月无销售的 SKU（可能是新品或停售，样本不足不预测）。</p>" : "") +
-      '<p class="note">全美基线 × 趋势 × 当日系数 = 全美预测日均。趋势按截至 ' + E.CUTOFF + ' 的相邻两个窗口计算。分仓日均 = 全美预测日均 × 承接权重。</p></div>';
+      '<p class="note">全美基线 × 趋势 × 当日系数 = 全美预测日均。逐日推演应用 Prophet 周内因子。无有效拟合时按截至 ' + E.CUTOFF + ' 的相邻两个窗口计算趋势。分仓日均 = 全美预测日均 × 承接权重。</p></div>';
   }
 
   /* ---------- 4 店铺与平台 ---------- */

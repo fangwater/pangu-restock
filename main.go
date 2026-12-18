@@ -61,6 +61,7 @@ func main() {
 	if _, err = db.ExecContext(ctx, schema+jobSchema); err != nil {
 		log.Fatal(err)
 	}
+	go app.modelLoop(ctx)
 	addr := os.Getenv("RESTOCK_ADDR")
 	if addr == "" {
 		addr = "127.0.0.1:18132"
@@ -124,6 +125,19 @@ func (s *server) routes() http.Handler {
 		}
 		if r.Method != "GET" && r.Method != "HEAD" {
 			problem(w, 405, "仅支持读取")
+			return
+		}
+		if r.URL.Path == "/api/state/version" {
+			var id, version int64
+			var ready bool
+			err := s.db.QueryRowContext(r.Context(), `SELECT coalesce(st.current_id,0),f.version, m.id IS NOT NULL FROM restock_state st
+            JOIN restock_forecast f ON f.id=1 LEFT JOIN restock_model m
+            ON m.snapshot_id=st.current_id AND m.rules_version=f.version AND m.revision=$1 WHERE st.id=1`, revision).Scan(&id, &version, &ready)
+			if err != nil {
+				failure(w, err)
+				return
+			}
+			output(w, object{"id": id, "version": version, "ready": ready})
 			return
 		}
 		if r.URL.Path == "/api/state" {
