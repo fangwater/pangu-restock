@@ -28,7 +28,7 @@ class TestModel(unittest.TestCase):
                                 warehouses=[dict(timezone="America/New_York")]),
                     rules=dict(starts=[],periods=[event]),
                     skus=[dict(sku="a", categoryId="demo")],
-                    stock=[dict(sku="a", available=100, locked=0)],
+                    stock=[dict(sku="a", available=1000, locked=0)],
                     outbound=[])
         for n in range(98, -1, -1):
             d = today - timedelta(days=n)
@@ -55,8 +55,12 @@ class TestModel(unittest.TestCase):
         self.assertEqual(neutral["prior"],1)
         self.assertAlmostEqual(neutral["effective"],1,delta=.02)
         data["rules"]["periods"]=[event]
-        data["stock"][0]["available"]=0
-        self.assertEqual(estimate(data)["categories"][0]["effective"], .8)
+        data["stock"][0]["available"]=1
+        protected=estimate(data)["categories"][0]
+        self.assertEqual(protected["effective"], .8)
+        self.assertEqual(protected["hold"], "stock")
+        self.assertEqual(protected["trend"], 1)
+        self.assertEqual(protected["expected"], 0)
         data["outbound"]=data["outbound"][-20:]
         self.assertEqual(estimate(data)["categories"],[])
 

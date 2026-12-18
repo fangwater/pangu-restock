@@ -153,7 +153,12 @@ def fit_category(cat, history, samples, data, local, available):
     trend, rhythm = predict(train(frame), future, center, cap)
     cutoff = local - ((local.weekday()-5) % 7 or 7) * DAY
     short = (cutoff-since).days + 1 < max(win, 2*params["trendWindow"])
-    if short:
+    # When the whole category has less than a normal day of stock, falling
+    # shipments are censored. Keep the weekly shape and the business prior.
+    limited = available < center
+    unstable = score and min(score["prophet"], score["weekday"]) >= 1
+    hold = "stock" if limited else "error" if unstable else ""
+    if short or hold:
         trend[:] = center
     # Retain Prophet's weekly profile but damp its growth if the held-out
     # forecast failed to beat the four-week same-weekday benchmark.
@@ -164,7 +169,7 @@ def fit_category(cat, history, samples, data, local, available):
     observations = 0
     for i in range((local-start).days + 1):
         d = start + i*DAY
-        if not available or d < since or period(rules, cat, d) is not event:
+        if hold or d < since or period(rules, cat, d) is not event:
             continue
         fraction = progress_today if d == local else 1
         if not fraction:
@@ -186,7 +191,7 @@ def fit_category(cat, history, samples, data, local, available):
                 event=event, prior=prior, effective=round(float(effective), 5),
                 observed=observations, actual=int(actual), expected=round(float(expected), 2),
                 priorVolume=round(center * PRIOR_DAYS, 3),
-                partial=bool(progress_today and available and local >= since),
+                hold=hold, partial=bool(progress_today and not hold and local >= since),
                 through=local.isoformat() if progress_today else (local-DAY).isoformat())
 
 
@@ -198,13 +203,15 @@ def estimate(data):
     history = defaultdict(Counter)
     for r in data["outbound"]:
         history[categories[r["sku"]]][date.fromisoformat(r["date"])] += r["qty"]
-    stocked = {categories[x["sku"]] for x in data["stock"] if x["available"] > x["locked"]}
+    stocked = Counter()
+    for x in data["stock"]:
+        stocked[categories[x["sku"]]] += max(0, x["available"] - x["locked"])
     samples = partial_samples(data, zones, now, categories)
     models = []
     failed = 0
     for cat, rows in history.items():
         try:
-            result = fit_category(cat, rows, samples[cat], data, local, cat in stocked)
+            result = fit_category(cat, rows, samples[cat], data, local, stocked[cat])
             if result and all(math.isfinite(n) for n in result["curve"]):
                 models.append(result)
         except (ValueError, RuntimeError, ArithmeticError):

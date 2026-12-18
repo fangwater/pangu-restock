@@ -41,7 +41,8 @@ window.forecastPanel = function (E, state, canSimulate, esc, fmt, pct, render, t
     const comparable = period?.categoryId === model.event?.categoryId &&
       period?.start === model.event?.start && period?.end === model.event?.end;
     const label = period ? esc(period.name) : "常态";
-    const evidence = comparable && model.expected > 0
+    const evidence = model.hold === "stock" ? "类目可售不足常态 1 天 · 暂停自动修正" :
+      model.hold === "error" ? "两种回测误差均达 100% · 暂停自动修正" : comparable && model.expected > 0
       ? "实际 " + fmt(model.actual) + " / 常态预计 " + fmt(model.expected) + " 套 · " + model.observed +
         " 日" + (model.partial ? "（含当日同时间进度）" : "（完整日）") + " · 截至 " + esc(model.through)
       : comparable ? "暂无可比样本" : "时段已更改 · 保存后重新拟合";
